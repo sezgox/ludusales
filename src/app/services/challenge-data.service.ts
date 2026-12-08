@@ -30,13 +30,13 @@ export class ChallengeDataService {
       .pipe(map(({ members }) => members));
   }
 
-  preview(id: string, input: MasterInput) {
-    return this.http.post<MasterPreview>(this.path(id, 'master-preview'), { input }, this.credentials);
+  preview(id: string, input: MasterInput, columns?:Record<string,string>) {
+    return this.http.post<MasterPreview>(this.path(id, 'master-preview'), { input, ...(columns?{columns}:{}) }, this.credentials);
   }
 
-  publish(id: string, input: MasterInput, previewToken: string, workbook: File) {
+  publish(id: string, input: MasterInput, previewToken: string, workbook: File, columns?:Record<string,string>) {
     const form = new FormData();
-    form.append('payload', JSON.stringify({ input, previewToken }));
+    form.append('payload', JSON.stringify({ input, previewToken, ...(columns?{columns}:{}) }));
     form.append('workbook', workbook);
     return this.http.post<{ publicId: string }>(this.path(id, 'master-publications'), form, this.credentials);
   }
@@ -47,8 +47,8 @@ export class ChallengeDataService {
 
   readTv(token: string) { return this.http.post<TvDisplay>(this.urls.endpoint('/tv/read'), { token }); }
 
-  history(company: string) {
-    return this.http.get<ChallengeHistory>(this.urls.endpoint(`/companies/${encodeURIComponent(company)}/history`), this.credentials);
+  history(company: string, preview=false) {
+    return this.http.get<ChallengeHistory>(this.urls.endpoint(`/companies/${encodeURIComponent(company)}/history${preview?'?preview=1':''}`), this.credentials);
   }
 
   private path(id: string, suffix: string): string {

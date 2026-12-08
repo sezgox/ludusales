@@ -2,7 +2,7 @@ import { Routes } from '@angular/router';
 import { adminGuard, authGuard } from './guards/auth.guard';
 
 const loadPortal = () => import('./pages/challenge-portal/challenge-portal').then((module) => module.ChallengePortal);
-const loadAdmin = () => import('./pages/dashboard/dashboard').then((module) => module.Dashboard);
+const loadAdmin = () => import('./pages/dashboard/admin-workspace').then((module) => module.AdminWorkspace);
 
 export const routes: Routes = [
   {
@@ -59,7 +59,7 @@ export const routes: Routes = [
     canActivate: [authGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'inicio' },
-      ...['inicio', 'ranking', 'misiones', 'insignias', 'equipos', 'enfrentamientos', 'premios', 'reto', 'historico', 'mas', 'tv'].map((path) => ({ path, data: { section: path }, loadComponent: loadPortal })),
+      ...['inicio', 'ranking', 'misiones', 'insignias', 'equipos', 'premios', 'reto', 'historico', 'mas', 'tv'].map((path) => ({ path, data: { section: path }, loadComponent: loadPortal })),
       { path: 'ficha/:participantCode', data: { section: 'ficha' }, loadComponent: loadPortal },
       ...['informacion', 'gamificacion'].flatMap((section) => [
         { path: section, data: { section: 'inicio' }, loadComponent: loadPortal },
@@ -76,12 +76,10 @@ export const routes: Routes = [
       {
         path: '',
         pathMatch: 'full',
-        redirectTo: 'informacion',
+        redirectTo: 'empresas',
       },
-      ...['informacion', 'premios', 'gamificacion', 'ranking'].flatMap((section) => [
-        { path: section, loadComponent: loadAdmin },
-        { path: section + '/:companyPublicId', loadComponent: loadAdmin },
-      ]),
+      ...['empresas','reto','participantes','insignias','misiones','premios','datos','ajustes','vista-previa'].map(section=>({path:section,data:{adminSection:section},loadComponent:loadAdmin,canDeactivate:[(component:{flush():Promise<void>})=>component.flush().then(()=>true).catch(()=>false)]})),
+      ...[['informacion','reto'],['gamificacion','reto'],['ranking','datos'],['premios','premios']].flatMap(([old,section])=>[{path:old+'/:companyPublicId',data:{adminSection:section},loadComponent:loadAdmin},...(old!==section?[{path:old,pathMatch:'full' as const,redirectTo:section}]:[])]),
       {
         path: '**',
         redirectTo: '',

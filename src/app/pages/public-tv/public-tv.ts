@@ -28,6 +28,7 @@ const titles = ['Clasificación', 'Meta y zonas', 'Novedades'] as const;
           <h2 id="tv-title">{{ title() }}</h2>
           @switch (slide()) {
             @case (0) {
+              @if(view.rankingMode==='teams'){<ul>@for(team of view.teams;track team.name){<li><strong>{{ team.name }}</strong><span>{{ team.average | number:'1.0-2' }} pts de media</span></li>}</ul>}
               <ol>@for (entry of view.ranking; track $index) {
                 <li><span>{{ entry.position }}.º</span><strong>{{ entry.name }}</strong><span>{{ entry.score | number:digits() }} {{ view.rankingUnit }}</span></li>
               } @empty {<li>Aún no hay puntuaciones publicadas.</li>}</ol>

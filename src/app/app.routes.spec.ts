@@ -23,16 +23,9 @@ describe('app routes', () => {
       .filter((route) => route.loadComponent)
       .map((route) => route.path);
 
-    expect(sectionPaths).toEqual([
-      'informacion',
-      'informacion/:companyPublicId',
-      'premios',
-      'premios/:companyPublicId',
-      'gamificacion',
-      'gamificacion/:companyPublicId',
-      'ranking',
-      'ranking/:companyPublicId',
-    ]);
+    expect(sectionPaths).toEqual(expect.arrayContaining(['empresas','reto','participantes','insignias','misiones','premios','datos','ajustes','vista-previa']));
+    expect(dashboardChildren.some(route=>route.path==='enfrentamientos')).toBe(false);
+    expect(admin?.children?.find(route=>route.path==='reto')?.canDeactivate?.length).toBe(1);
   });
 
   it('redirects unknown dashboard urls back to dashboard', () => {

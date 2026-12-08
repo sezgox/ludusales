@@ -57,3 +57,9 @@ Angular CLI does not come with an end-to-end testing framework by default. You c
 ## Additional Resources
 
 For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+
+## Admin y portal
+
+El superusuario entra en /admin/empresas. Las secciones conservan company y gamification en la URL. Los cambios se guardan automáticamente como borrador; «Guardar y publicar cambios» los aplica al portal. Si cambia una revisión en otra ventana, se conserva la edición local y se exige recargar antes de volver a guardar. «Ver portal» reutiliza el portal en lectura con la misma sesión admin.
+
+El asistente de datos publica únicamente después de subir, mapear, comprobar y revisar el ranking. Las vistas previas caducan al cambiar configuración, participantes o la última publicación.

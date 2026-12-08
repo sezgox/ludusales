@@ -1,7 +1,7 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { inject, Injectable, PLATFORM_ID } from '@angular/core';
 
-const allowedImageTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const allowedImageTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml']);
 const maxDimension = 2400;
 const maxBytes = 2 * 1024 * 1024;
 const webpQualities = [0.85, 0.75, 0.65, 0.55, 0.45, 0.35];

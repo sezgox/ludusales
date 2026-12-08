@@ -1,0 +1,1372 @@
+<div class="admin">
+  <a class="skip" href="#admin-content">Ir al contenido</a>
+  <aside class="sidebar">
+    <a class="brand" routerLink="/admin/empresas"
+      ><img ngSrc="assets/pages/landing/home/mark.png" width="32" height="32" alt="" /><span
+        >Ludus Sales</span
+      ></a
+    ><span class="admin-tag">Admin</span>
+    <label
+      >Empresa<select [value]="companyId()" [disabled]="busy()" (change)="selectCompany($event)">
+        @for (c of companies(); track c.public_id) {
+          <option [value]="c.public_id">{{ c.name }}</option>
+        }
+      </select></label
+    >
+    @if (companyId()) {
+      <label
+        >Reto<select [value]="challengeId()" [disabled]="busy()" (change)="selectChallenge($event)">
+          <option value="">Sin reto</option>
+          @for (c of challenges(); track c.publicId) {
+            <option [value]="c.publicId">{{ c.title }} · {{ c.status }}</option>
+          }
+          <option value="new">+ Nuevo reto</option>
+        </select></label
+      >
+    }
+    <nav aria-label="Secciones del admin">
+      @for (item of sections; track item[0]) {
+        <a
+          [routerLink]="['/admin', item[0]]"
+          [queryParams]="query()"
+          [attr.aria-current]="section === item[0] ? 'page' : null"
+          ><span aria-hidden="true">{{ item[2] }}</span
+          >{{ item[1] }}</a
+        >
+      }
+    </nav>
+    <button class="logout" (click)="logout()">Cerrar sesión</button>
+  </aside>
+  <main
+    id="admin-content"
+    tabindex="-1"
+    [attr.role]="section === 'vista-previa' ? 'presentation' : null"
+  >
+    <header class="topbar">
+      <div>
+        <a routerLink="/admin/empresas">Empresas</a> <span aria-hidden="true">›</span>
+        {{ company()?.name }}
+        @if (challenge()) {
+          <span aria-hidden="true">›</span> {{ challenge()?.title }}
+          <span class="status">{{ challenge()?.status }}</span>
+        }
+      </div>
+      @if (challengeId()) {
+        <a class="button" routerLink="/admin/vista-previa" [queryParams]="query()">Ver portal</a>
+      }
+    </header>
+    <div class="heading">
+      <div>
+        <p class="kicker">Admin Ludus Sales</p>
+        <h1>{{ title }}</h1>
+        <p class="muted">
+          {{
+            section === 'empresas'
+              ? 'Todo lo que ven tus clientes se configura desde aquí.'
+              : company()?.name
+          }}
+        </p>
+      </div>
+      @if (section === 'empresas') {
+        <a class="button primary" href="#new-company">+ Nueva empresa</a>
+      } @else if (document()) {
+        <div class="actions">
+          <span class="muted" role="status">{{ saveStatus() }}</span
+          ><button class="button primary" [disabled]="busy()" (click)="publish()">
+            Guardar y publicar cambios
+          </button>
+        </div>
+      }
+    </div>
+    @if (error()) {
+      <div class="feedback error" role="alert">
+        {{ error() }} <button class="button" (click)="load()">Recargar</button>
+      </div>
+    }
+    @if (feedback()) {
+      <p class="feedback success" role="status">{{ feedback() }}</p>
+    }
+    @if (loading()) {
+      <p class="card" role="status">Cargando el espacio de administración…</p>
+    } @else if (section === 'empresas') {
+      <div class="kpis">
+        <article class="card">
+          <strong>{{ companies().length }}</strong
+          ><span>empresas</span>
+        </article>
+        <article class="card">
+          <strong>{{ company()?.people ?? 0 }}</strong
+          ><span>participantes · {{ company()?.name }}</span>
+        </article>
+        <article class="card yellow">
+          <strong>{{
+            company()?.lastUpload ? (company()?.lastUpload | date: 'd MMM') : '—'
+          }}</strong
+          ><span>última subida · {{ company()?.name }}</span>
+        </article>
+      </div>
+      <div class="table-wrap card">
+        <table>
+          <caption class="sr-only">
+            Empresas cliente
+          </caption>
+          <thead>
+            <tr>
+              <th>Empresa</th>
+              <th>Reto</th>
+              <th>Estado</th>
+              <th>Participantes</th>
+              <th>Última subida</th>
+              <th>Siguiente</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of companies(); track c.public_id) {
+              <tr>
+                <th scope="row">
+                  {{ c.name }}<small>{{ c.email }}</small>
+                </th>
+                <td>{{ c.challengeTitle ?? '—' }}</td>
+                <td>
+                  <span class="status">{{ c.challengeStatus ?? 'Sin reto' }}</span>
+                </td>
+                <td>{{ c.people }}</td>
+                <td>{{ c.lastUpload ? (c.lastUpload | date: 'd MMM, HH:mm') : '—' }}</td>
+                <td>{{ c.nextUpload ? (c.nextUpload | date: 'EEE d MMM') : '—' }}</td>
+                <td>
+                  <div class="actions">
+                    <a
+                      class="button"
+                      routerLink="/admin/reto"
+                      [queryParams]="{ company: c.public_id, gamification: c.challengeId }"
+                      >{{ c.challengeId ? 'Gestionar' : 'Crear reto' }}</a
+                    >
+                    @if (c.challengeId) {
+                      <a
+                        class="button"
+                        routerLink="/admin/datos"
+                        [queryParams]="{ company: c.public_id, gamification: c.challengeId }"
+                        >Subir datos</a
+                      >
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4">Crea tu primera empresa.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <section id="new-company" class="card">
+        <h2>Nueva empresa</h2>
+        <form
+          class="fields"
+          (submit)="$event.preventDefault(); createCompany(companyName, companyEmail, companyCode)"
+        >
+          <label
+            >Nombre<input
+              #companyName
+              required
+              maxlength="160"
+              autocomplete="organization" /></label
+          ><label
+            >Email<input #companyEmail type="email" maxlength="254" autocomplete="email" /></label
+          ><label
+            >Código de acceso<input
+              #companyCode
+              required
+              minlength="8"
+              maxlength="80"
+              autocomplete="off" /></label
+          ><button class="button primary" [disabled]="busy()">Crear empresa</button>
+        </form>
+      </section>
+    } @else if (!document()) {
+      <section class="card empty">
+        <h2>{{ companyId() ? 'Todavía no hay retos' : 'Selecciona una empresa' }}</h2>
+        @if (companyId()) {
+          <button class="button primary" [disabled]="busy()" (click)="newChallenge()">
+            Crear primer reto
+          </button>
+        }
+      </section>
+    } @else if (document(); as doc) {
+      @switch (section) {
+        @case ('reto') {
+          <div class="wizard">
+            <nav class="steps" aria-label="Pasos de configuración">
+              @for (label of steps; track label; let i = $index) {
+                <button [attr.aria-current]="step() === i ? 'step' : null" (click)="step.set(i)">
+                  <b>{{ i + 1 }}</b
+                  >{{ label }}
+                </button>
+              }
+            </nav>
+            <div class="wizard-main">
+              <h2>{{ step() + 1 }}. {{ steps[step()] }}</h2>
+              @switch (step()) {
+                @case (0) {
+                  <section class="card fields">
+                    <label class="full"
+                      >Nombre del reto<input
+                        [value]="doc.general.title"
+                        maxlength="160"
+                        (input)="setGeneral('title', $event)" /></label
+                    ><label class="full"
+                      >Descripción<textarea
+                        [value]="doc.general.description"
+                        (input)="setGeneral('description', $event)"
+                      ></textarea></label
+                    ><label
+                      >Empieza<input
+                        type="date"
+                        [value]="doc.general.startAt"
+                        (change)="setGeneral('startAt', $event)" /></label
+                    ><label
+                      >Termina<input
+                        type="date"
+                        [value]="doc.general.endAt"
+                        (change)="setGeneral('endAt', $event)" /></label
+                    ><label
+                      >Unidad de puntos<input
+                        [value]="doc.general.rankingUnit"
+                        (input)="setGeneral('rankingUnit', $event)" /></label
+                    ><label
+                      >Decimales<input
+                        type="number"
+                        min="0"
+                        max="6"
+                        [value]="doc.general.valuePrecision"
+                        (input)="setGeneral('valuePrecision', $event, true)"
+                    /></label>
+                    <fieldset class="full">
+                      <legend>Días de actualización</legend>
+                      <div class="actions">
+                        @for (day of weekdays; track $index; let i = $index) {
+                          <button
+                            class="button"
+                            [attr.aria-pressed]="doc.settings.updateDays.includes(i + 1)"
+                            (click)="toggleDay(i + 1)"
+                          >
+                            {{ day }}
+                          </button>
+                        }
+                      </div>
+                    </fieldset>
+                  </section>
+                }
+                @case (1) {
+                  <section class="card stack">
+                    <label class="drop"
+                      >Cambiar portada<input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        (change)="uploadImage($event, 'cover')"
+                    /></label>
+                    <p class="muted">
+                      Recomendado 1600 × 500 px. El móvil usa recorte central 16:8.
+                    </p>
+                    @if (doc.coverKey) {
+                      <div class="cover">
+                        <img [src]="media(doc.coverKey)" alt="Portada en escritorio" />
+                      </div>
+                      <div class="cover mobile-cover">
+                        <img [src]="media(doc.coverKey)" alt="Recorte de portada en móvil" />
+                      </div>
+                    }
+                  </section>
+                }
+                @case (2) {
+                  <section class="card stack">
+                    <h3>¿Qué ranking necesita este reto?</h3>
+                    <div class="choices">
+                      <button
+                        [attr.aria-pressed]="doc.settings.rankingMode === 'individual'"
+                        (click)="setMode('individual')"
+                      >
+                        <b>Individual</b><span>Cada comercial compite por su cuenta.</span></button
+                      ><button
+                        [attr.aria-pressed]="doc.settings.rankingMode === 'teams'"
+                        (click)="setMode('teams')"
+                      >
+                        <b>Por equipos</b><span>Media de puntos por persona.</span></button
+                      ><button
+                        [attr.aria-pressed]="doc.settings.rankingMode === 'both'"
+                        (click)="setMode('both')"
+                      >
+                        <b>Ambos</b><span>Individual y equipos.</span>
+                      </button>
+                    </div>
+                    @if (doc.settings.rankingMode !== 'individual') {
+                      <p class="notice">
+                        Todos los participantes activos necesitan un equipo antes de activar el
+                        reto.
+                      </p>
+                    }
+                    <h3>Páginas del portal</h3>
+                    <div class="fields">
+                      @for (page of pages; track page[0]) {
+                        <label class="check"
+                          ><input
+                            type="checkbox"
+                            [checked]="doc.settings.enabledPages?.includes(page[0])"
+                            (change)="togglePage(page[0], checked($event))"
+                          />{{ page[1] }}</label
+                        >
+                      }
+                    </div>
+                    <label class="check"
+                      ><input
+                        type="checkbox"
+                        [checked]="doc.general.tvEnabled"
+                        (change)="setGeneral('tvEnabled', $event)"
+                      />Modo TV</label
+                    >
+                  </section>
+                }
+                @case (3) {
+                  <section class="card stack">
+                    <div class="fields">
+                      <label
+                        >Objetivo colectivo<input
+                          type="number"
+                          min="0"
+                          [value]="doc.general.goal"
+                          (input)="setGeneral('goal', $event)" /></label
+                      ><label
+                        >Unidad<input
+                          [value]="doc.general.goalUnit ?? ''"
+                          (input)="setGeneral('goalUnit', $event)" /></label
+                      ><label
+                        >Se calcula con<select
+                          [value]="doc.settings.goalMetric ?? ''"
+                          (change)="setSetting('goalMetric', value($event) || null)"
+                        >
+                          <option value="">Total de puntos</option>
+                          @for (m of doc.settings.metrics; track m.key) {
+                            <option [value]="m.key">{{ m.label }}</option>
+                          }
+                        </select></label
+                      >
+                    </div>
+                    <h3>Hitos de la meta</h3>
+                    @for (h of doc.settings.milestones; track h.id; let i = $index) {
+                      <div class="fields row">
+                        <label
+                          >Porcentaje<input
+                            type="number"
+                            min="1"
+                            max="100"
+                            [value]="h.percentage"
+                            (input)="edit('milestones', i, 'percentage', $event, true)" /></label
+                        ><label
+                          >Puntos para todos<input
+                            type="number"
+                            min="0"
+                            [value]="h.points"
+                            (input)="edit('milestones', i, 'points', $event, true)" /></label
+                        ><label
+                          >Recompensa visible<input
+                            [value]="h.reward"
+                            (input)="edit('milestones', i, 'reward', $event)" /></label
+                        ><button class="button danger" (click)="remove('milestones', i)">
+                          Quitar hito
+                        </button>
+                      </div>
+                    }
+                    <button class="button" (click)="add('milestones')">+ Añadir hito</button>
+                  </section>
+                }
+                @case (4) {
+                  <section class="card stack">
+                    <div class="section-heading">
+                      <h3>Métricas del Excel</h3>
+                      <button class="button" (click)="add('metrics')">+ Métrica</button>
+                    </div>
+                    @for (m of doc.settings.metrics; track $index; let i = $index) {
+                      <div class="fields row">
+                        <label
+                          >Clave<input
+                            [value]="m.key"
+                            (input)="edit('metrics', i, 'key', $event)" /></label
+                        ><label
+                          >Etiqueta<input
+                            [value]="m.label"
+                            (input)="edit('metrics', i, 'label', $event)" /></label
+                        ><label
+                          >Acumulación<select
+                            [value]="m.kind"
+                            (change)="edit('metrics', i, 'kind', $event)"
+                          >
+                            <option value="sum">Suma</option>
+                            <option value="latest">Último valor</option>
+                            <option value="max">Máximo</option>
+                          </select></label
+                        ><label class="check"
+                          ><input
+                            type="checkbox"
+                            [checked]="m.integer"
+                            (change)="edit('metrics', i, 'integer', $event)"
+                          />Enteros</label
+                        ><button class="button danger" (click)="remove('metrics', i)">
+                          Quitar
+                        </button>
+                      </div>
+                    }
+                    <h3>Reglas de puntos</h3>
+                    <p class="muted">
+                      Un multiplicador añade solo el bonus. ×1,5 añade el 50 % de la tarifa por
+                      unidad.
+                    </p>
+                    @for (r of doc.settings.rules; track $index; let i = $index) {
+                      <div class="fields row">
+                        <label
+                          >Columna<select
+                            [value]="r.metric"
+                            (change)="edit('rules', i, 'metric', $event)"
+                          >
+                            <option value="">Selecciona</option>
+                            @for (m of doc.settings.metrics; track m.key) {
+                              <option [value]="m.key">{{ m.label }}</option>
+                            }
+                          </select></label
+                        ><label
+                          >Puntos por unidad<input
+                            type="number"
+                            min="0"
+                            [value]="r.rate"
+                            (input)="edit('rules', i, 'rate', $event, true)" /></label
+                        ><label
+                          >Multiplicador opcional<input
+                            type="number"
+                            min="1"
+                            step="0.1"
+                            [value]="r.multiplier"
+                            (input)="edit('rules', i, 'multiplier', $event, true)" /></label
+                        ><label
+                          >Texto visible<input
+                            [value]="r.label"
+                            (input)="edit('rules', i, 'label', $event)" /></label
+                        ><button class="button danger" (click)="remove('rules', i)">
+                          Quitar regla
+                        </button>
+                      </div>
+                    }
+                    <button class="button" (click)="add('rules')">+ Añadir regla</button>
+                    <div class="fields">
+                      <label
+                        >Racha: actualizaciones seguidas<input
+                          type="number"
+                          min="1"
+                          [value]="doc.settings.streak?.length ?? 3"
+                          (input)="setStreak('length', $event)" /></label
+                      ><label
+                        >Puntos por racha<input
+                          type="number"
+                          min="0"
+                          [value]="doc.settings.streak?.points ?? 0"
+                          (input)="setStreak('points', $event)" /></label
+                      ><button class="button" (click)="setSetting('streak', null)">
+                        Desactivar bonus de racha
+                      </button>
+                    </div>
+                  </section>
+                }
+                @case (5) {
+                  <section class="card stack">
+                    <h3>Mínimos para optar a premio</h3>
+                    @for (m of doc.settings.minimums; track $index; let i = $index) {
+                      <div class="fields row">
+                        <label
+                          >Métrica<select
+                            [value]="m.metric"
+                            (change)="edit('minimums', i, 'metric', $event)"
+                          >
+                            <option value="">Selecciona</option>
+                            @for (metric of doc.settings.metrics; track metric.key) {
+                              <option [value]="metric.key">{{ metric.label }}</option>
+                            }
+                          </select></label
+                        ><label
+                          >Operador<select
+                            [value]="m.operator"
+                            (change)="edit('minimums', i, 'operator', $event)"
+                          >
+                            <option value=">=">≥</option>
+                            <option value="<=">≤</option>
+                          </select></label
+                        ><label
+                          >Valor<input
+                            type="number"
+                            [value]="m.value"
+                            (input)="edit('minimums', i, 'value', $event, true)" /></label
+                        ><label
+                          >Motivo visible<input
+                            [value]="m.label"
+                            (input)="edit('minimums', i, 'label', $event)" /></label
+                        ><button class="button danger" (click)="remove('minimums', i)">
+                          Quitar mínimo
+                        </button>
+                      </div>
+                    }
+                    <button class="button" (click)="add('minimums')">+ Añadir mínimo</button>
+                    <h3>Si hay empate</h3>
+                    <p class="muted">
+                      Se aplican en orden. Los empates restantes comparten puesto.
+                    </p>
+                    @for (key of doc.settings.tieBreakers; track key; let i = $index) {
+                      <div class="tie">
+                        <strong>{{ i + 1 }}. {{ key }}</strong
+                        ><button
+                          class="button"
+                          [disabled]="i === 0"
+                          (click)="moveTie(i, -1)"
+                          [attr.aria-label]="'Subir ' + key"
+                        >
+                          ↑</button
+                        ><button
+                          class="button"
+                          [disabled]="i === doc.settings.tieBreakers.length - 1"
+                          (click)="moveTie(i, 1)"
+                          [attr.aria-label]="'Bajar ' + key"
+                        >
+                          ↓</button
+                        ><button class="button danger" (click)="removeTie(i)">Quitar</button>
+                      </div>
+                    }
+                    <label
+                      >Añadir desempate<select (change)="addTie($event)">
+                        <option value="">Selecciona una métrica</option>
+                        @for (m of doc.settings.metrics; track m.key) {
+                          <option [value]="m.key">{{ m.label }}</option>
+                        }
+                      </select></label
+                    >
+                  </section>
+                }
+              }
+              <div class="savebar">
+                <span role="status">{{ saveStatus() }}</span>
+                <div class="actions">
+                  @if (step() > 0) {
+                    <button class="button" (click)="step.update(previousStep)">Anterior</button>
+                  }
+                  @if (step() < 5) {
+                    <button class="button primary" (click)="step.update(nextStep)">
+                      Siguiente
+                    </button>
+                  } @else {
+                    <button class="button primary" [disabled]="busy()" (click)="publish()">
+                      Guardar y publicar cambios
+                    </button>
+                  }
+                </div>
+              </div>
+            </div>
+            <aside class="wizard-preview">
+              <p class="kicker">Vista previa del portal</p>
+              <app-portal-preview [document]="doc" />
+            </aside>
+          </div>
+        }
+        @case ('participantes') {
+          <section class="card stack">
+            <div class="section-heading">
+              <h2>Zonas o equipos</h2>
+              <label class="button"
+                >Importar participantes<input
+                  type="file"
+                  accept=".xlsx"
+                  (change)="importParticipants($event)"
+              /></label>
+            </div>
+            <div class="actions">
+              @for (t of teams(); track t.id) {
+                <button class="button" (click)="team.set(t)">
+                  <span class="color-dot" [style.background]="t.color"></span>{{ t.name }}
+                </button>
+              }
+            </div>
+            <form class="fields" (submit)="$event.preventDefault(); saveTeam()">
+              <label
+                >Nombre<input
+                  required
+                  maxlength="80"
+                  [value]="team().name"
+                  (input)="setTeam('name', $event)" /></label
+              ><label
+                >Color<input
+                  type="color"
+                  [value]="team().color"
+                  (input)="setTeam('color', $event)" /></label
+              ><button class="button primary" [disabled]="busy()">
+                {{ team().id ? 'Guardar equipo' : 'Crear equipo' }}
+              </button>
+            </form>
+          </section>
+          <section class="card stack">
+            <h2>Participantes</h2>
+            <p class="muted">
+              Las bajas conservan su historial. El rol describe su función comercial.
+            </p>
+            <form class="fields" (submit)="$event.preventDefault(); saveParticipant()">
+              <label
+                >Código<input
+                  required
+                  maxlength="128"
+                  [value]="participant().code"
+                  (input)="setParticipant('code', $event)" /></label
+              ><label
+                >Nombre<input
+                  required
+                  maxlength="160"
+                  [value]="participant().fullName"
+                  (input)="setParticipant('fullName', $event)" /></label
+              ><label
+                >Equipo<select
+                  [value]="participant().teamId"
+                  (change)="setParticipant('teamId', $event)"
+                >
+                  <option value="">Sin equipo</option>
+                  @for (t of teams(); track t.id) {
+                    <option [value]="t.id">{{ t.name }}</option>
+                  }
+                </select></label
+              ><label
+                >Rol<input
+                  [value]="participant().role"
+                  (input)="setParticipant('role', $event)" /></label
+              ><label class="check"
+                ><input
+                  type="checkbox"
+                  [checked]="participant().active"
+                  (change)="setParticipant('active', $event)"
+                />Activo</label
+              ><button class="button primary" [disabled]="busy()">Guardar participante</button>
+            </form>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Persona</th>
+                    <th>Código</th>
+                    <th>Equipo</th>
+                    <th>Rol</th>
+                    <th>Estado</th>
+                    <th>Acción</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (m of members(); track m.code) {
+                    <tr>
+                      <th scope="row">{{ m.fullName }}</th>
+                      <td>{{ m.code }}</td>
+                      <td>{{ m.zone || 'Sin equipo' }}</td>
+                      <td>{{ m.role || 'Comercial' }}</td>
+                      <td>{{ m.active ? 'Activo' : 'Inactivo' }}</td>
+                      <td><button class="button" (click)="editParticipant(m)">Editar</button></td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td colspan="6">Todavía no hay participantes.</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        }
+        @case ('insignias') {
+          <div class="section-heading">
+            <p>{{ doc.settings.badges.length }} insignias · Rareza y reglas editables</p>
+            <div class="actions">
+              <button class="button" (click)="loadPack()">Cargar pack de 20</button
+              ><button class="button primary" (click)="add('badges')">+ Nueva insignia</button>
+            </div>
+          </div>
+          <div class="cards">
+            @for (b of doc.settings.badges; track b.id; let i = $index) {
+              <button class="card tile" (click)="editing.set({ kind: 'badges', index: i })">
+                <app-portal-preview [badge]="b" /><span>{{
+                  b.active ? 'Activa' : 'Desactivada'
+                }}</span>
+              </button>
+            } @empty {
+              <p class="card">Carga el pack estándar o crea una insignia.</p>
+            }
+          </div>
+        }
+        @case ('misiones') {
+          <div class="section-heading">
+            <p>Calendario de misiones · cuatro formas de ganar</p>
+            <button class="button primary" (click)="add('missions')">+ Nueva misión</button>
+          </div>
+          <section class="card stack">
+            <h2>Empezar desde una plantilla</h2>
+            <div class="actions">
+              @for (t of templates(); track $index; let i = $index) {
+                <button class="button" (click)="addTemplate(i)">{{ t.title }}</button>
+              }
+            </div>
+          </section>
+          @for (week of missionCalendar(); track week.start) {
+            <section class="stack">
+              <h2>Semana del {{ week.start | date: 'd MMM' }}</h2>
+              <div class="cards">
+                @for (item of week.missions; track item.mission.id) {
+                  <button
+                    class="tile card"
+                    (click)="editing.set({ kind: 'missions', index: item.index })"
+                  >
+                    <app-portal-preview [mission]="item.mission" />
+                  </button>
+                }
+              </div>
+            </section>
+          } @empty {
+            <p class="card">Todavía no hay misiones.</p>
+          }
+        }
+        @case ('premios') {
+          <div class="section-heading">
+            <p>Posición, hito, zona, especial o sorteo</p>
+            <button class="button primary" (click)="addPrize()">+ Nuevo premio</button>
+          </div>
+          <div class="cards">
+            @for (p of doc.prizes; track p.publicId; let i = $index) {
+              <div class="card stack">
+                <button class="tile" (click)="editing.set({ kind: 'prizes', index: i })">
+                  <app-portal-preview [document]="doc" kind="prizes" [index]="i" />
+                </button>
+                @if (challenge()?.status === 'closed'||challenge()?.status === 'inactive') {
+                  <button class="button" [disabled]="busy()" (click)="confirmPrize(p.publicId)">
+                    Confirmar ganadores
+                  </button>
+                }
+              </div>
+            } @empty {
+              <p class="card">Todavía no hay premios.</p>
+            }
+          </div>
+        }
+        @case ('datos') {
+          <nav class="upload-steps" aria-label="Pasos de la subida">
+            @for (label of uploadSteps; track label; let i = $index) {
+              <button
+                [disabled]="i > uploadStep()"
+                [attr.aria-current]="i === uploadStep() ? 'step' : null"
+                (click)="uploadStep.set(i)"
+              >
+                {{ i + 1 }}. {{ label }}
+              </button>
+            }
+          </nav>
+          @switch (uploadStep()) {
+            @case (0) {
+              <section class="card stack">
+                <h2>¿Qué trae el archivo?</h2>
+                <label
+                  >Modo<select [value]="mode()" (change)="setImportMode($event)">
+                    <option value="accumulated">Acumulado del reto</option>
+                    <option value="period">Solo desde la última subida</option>
+                  </select></label
+                ><label class="drop"
+                  >Selecciona el Excel del cliente<input
+                    type="file"
+                    accept=".xlsx"
+                    [disabled]="busy()"
+                    (change)="chooseFile($event)"
+                  /><small>.xlsx · hasta 4 MB · 1.000 participantes</small></label
+                ><button class="button" (click)="template()">Descargar plantilla</button>
+              </section>
+            }
+            @case (1) {
+              <section class="card stack">
+                <h2>Mapear columnas</h2>
+                <p>{{ file()?.name }} · {{ sheet()?.rows?.length }} filas</p>
+                <div class="fields">
+                  @for (key of importKeys(); track key) {
+                    <label
+                      >{{ key
+                      }}<select [value]="mappings()[key] || key" (change)="mapColumn(key, $event)">
+                        <option value="">Selecciona columna</option>
+                        @for (h of sheet()?.headers; track h) {
+                          <option [value]="h">{{ h }}</option>
+                        }
+                      </select></label
+                    >
+                  }
+                </div>
+                <p class="muted">Las columnas sin asignar a ningún campo se ignoran.</p>
+                <label class="check"
+                  ><input
+                    type="checkbox"
+                    [checked]="saveMapping()"
+                    (change)="saveMapping.set(checked($event))"
+                  />Guardar mapeo para esta empresa</label
+                ><label class="check"
+                  ><input
+                    type="checkbox"
+                    [checked]="allowDecreases()"
+                    (change)="allowDecreases.set(checked($event)); invalidate()"
+                  />Confirmar correcciones a la baja</label
+                ><button class="button primary" [disabled]="busy()" (click)="validateUpload()">
+                  Comprobar archivo
+                </button>
+              </section>
+            }
+            @case (2) {
+              <section class="card stack">
+                <h2>Comprobación</h2>
+                <div class="kpis">
+                  <div>
+                    <strong>{{ importErrors().length }}</strong
+                    ><span>errores</span>
+                  </div>
+                  <div>
+                    <strong>{{ warnings().length }}</strong
+                    ><span>avisos</span>
+                  </div>
+                  <div>
+                    <strong>{{ preview()?.entries?.length ?? 0 }}</strong
+                    ><span>participantes</span>
+                  </div>
+                </div>
+                @if (importErrors().length) {
+                  <ul class="error" role="alert">
+                    @for (e of importErrors(); track $index) {
+                      <li>{{ e }}</li>
+                    }
+                  </ul>
+                }
+                @if (warnings().length) {
+                  <ul>
+                    @for (w of warnings(); track $index) {
+                      <li>{{ w }}</li>
+                    }
+                  </ul>
+                }
+                <p>Los errores bloquean la publicación. Revisa los avisos antes de continuar.</p>
+                <div class="actions">
+                  <button class="button" (click)="uploadStep.set(1)">Revisar mapeo</button
+                  ><button
+                    class="button primary"
+                    [disabled]="!preview() || importErrors().length > 0"
+                    (click)="uploadStep.set(3)"
+                  >
+                    Vista previa
+                  </button>
+                </div>
+              </section>
+            }
+            @case (3) {
+              <section class="card stack">
+                <h2>Ranking resultante</h2>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Puesto</th>
+                        <th>Persona</th>
+                        <th>Puntos</th>
+                        <th>Opta a premio</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (e of preview()?.entries; track e.code) {
+                        <tr>
+                          <td>{{ e.position }}</td>
+                          <th scope="row">{{ e.fullName }}</th>
+                          <td>{{ e.score | number: '1.0-6' }}</td>
+                          <td>{{ e.eligible ? 'Sí' : e.minimumsMissing.join(' · ') }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                <h3>Se anunciará en el portal</h3>
+                <ul>
+                  @for (n of preview()?.projection?.news; track $index) {
+                    <li>{{ n.text }}</li>
+                  }
+                </ul>
+                <button class="button primary" [disabled]="!preview()" (click)="uploadStep.set(4)">
+                  Continuar
+                </button>
+              </section>
+            }
+            @case (4) {
+              <section class="card yellow stack">
+                <h2>Todo listo para publicar</h2>
+                <p>
+                  El portal mostrará los nuevos resultados. Puedes deshacer la última publicación
+                  desde el historial.
+                </p>
+                <button
+                  class="button dark"
+                  [disabled]="busy() || !preview()"
+                  (click)="publishUpload()"
+                >
+                  Publicar actualización
+                </button>
+              </section>
+            }
+          }
+          <section class="card stack">
+            <h2>Historial de subidas</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Archivo</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (p of history(); track p.publicId; let i = $index) {
+                    <tr>
+                      <td>{{ p.publishedAt | date: 'd MMM yyyy, HH:mm' }}</td>
+                      <th scope="row">{{ p.sourceName || 'Publicación' }}</th>
+                      <td>{{ p.status === 'reverted' ? 'Revertida' : 'Publicada' }}</td>
+                      <td>
+                        <div class="actions">
+                          @if (p.hasWorkbook) {
+                            <button class="button" (click)="download(p)">Descargar Excel</button>
+                          }
+                          @if (i === 0 && p.status === 'published') {
+                            <button class="button" [disabled]="busy()" (click)="undo(p.publicId)">
+                              Deshacer
+                            </button>
+                          }
+                        </div>
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td colspan="4">Todavía no hay subidas.</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        }
+        @case ('ajustes') {
+          <div class="cards">
+            <section class="card stack">
+              <h2>Acceso al portal</h2>
+              <p class="muted">
+                El código actual no se puede recuperar. Genera uno nuevo cuando sea necesario.
+              </p>
+              <label>Dirección del portal<input readonly [value]="portalUrl" /></label
+              ><button class="button" [disabled]="busy()" (click)="regenerate()">
+                Generar código nuevo
+              </button>
+              @if (accessCode()) {
+                <label class="secret">Nuevo código<input readonly [value]="accessCode()" /></label>
+              }
+            </section>
+            <section class="card stack">
+              <h2>Modo TV</h2>
+              <div class="fields">
+                <label
+                  >Segundos por vista<input
+                    type="number"
+                    min="3"
+                    max="120"
+                    [value]="doc.settings.tvInterval"
+                    (input)="setSetting('tvInterval', number($event))" /></label
+                ><label
+                  >Personas en el top<input
+                    type="number"
+                    min="3"
+                    max="100"
+                    [value]="doc.settings.tvLimit"
+                    (input)="setSetting('tvLimit', number($event))"
+                /></label>
+              </div>
+              <button
+                class="button"
+                [disabled]="busy() || !detail()?.tvEnabled"
+                (click)="tv('create')"
+              >
+                Generar enlace TV
+              </button>
+              @if (tvLink()) {
+                <label>Enlace TV<input readonly [value]="tvLink()" /></label>
+              }
+              <button class="button danger" [disabled]="busy()" (click)="tv('revoke')">
+                Revocar enlace
+              </button>
+            </section>
+            <section class="card stack">
+              <h2>Qué ve el equipo</h2>
+              @for (metric of doc.settings.metrics; track metric.key) {
+                <label class="check"
+                  ><input
+                    type="checkbox"
+                    [checked]="!doc.settings.hiddenMetrics.includes(metric.key)"
+                    (change)="setHidden(metric.key, $event)"
+                  />Mostrar {{ metric.label }}</label
+                >
+              }
+              <label class="check"
+                ><input
+                  type="checkbox"
+                  [checked]="doc.settings.showPhotos"
+                  (change)="setSetting('showPhotos', checked($event))"
+                />Mostrar fotos</label
+              ><label
+                >Anonimizar desde el puesto (vacío para desactivar)<input
+                  type="number"
+                  min="1"
+                  [value]="doc.settings.anonymousFrom"
+                  (input)="setSetting('anonymousFrom', number($event) || null)"
+              /></label>
+            </section>
+            <section class="card stack">
+              <h2>Estado del reto</h2>
+              <p>{{ challenge()?.status }}</p>
+              <button class="button" [disabled]="busy()" (click)="lifecycle()">
+                {{ challenge()?.status === 'active' ? 'Cerrar reto' : 'Activar reto' }}</button
+              ><button class="button danger" [disabled]="busy()" (click)="deleteCompany()">
+                Eliminar empresa y sus datos
+              </button>
+              <h3>Datos de la empresa</h3>
+              <form
+                class="stack"
+                (submit)="$event.preventDefault(); updateCompany(editCompanyName, editCompanyEmail)"
+              >
+                <label
+                  >Nombre<input #editCompanyName [value]="company()?.name ?? ''" required /></label
+                ><label
+                  >Email<input
+                    #editCompanyEmail
+                    [value]="company()?.email ?? ''"
+                    type="email" /></label
+                ><button class="button" [disabled]="busy()">Guardar empresa</button>
+              </form>
+            </section>
+          </div>
+        }
+        @case ('vista-previa') {
+          <div class="preview-full">
+            <p class="notice">
+              Vista previa del borrador · acceso exclusivo del admin · resultados de la última
+              publicación
+            </p>
+            <app-challenge-portal
+              [previewCompany]="previewCompany()"
+              [previewChallenge]="portalDraft()"
+            />
+          </div>
+        }
+      }
+      @if (editing(); as editor) {
+        <div class="drawer-bg">
+          <dialog
+            adminModal
+            class="drawer"
+            aria-modal="true"
+            aria-labelledby="editor-title"
+            (cancel)="editing.set(null)"
+          >
+            <div class="editor stack">
+              <div class="section-heading">
+                <h2 id="editor-title">
+                  {{
+                    editor.kind === 'badges'
+                      ? 'Editar insignia'
+                      : editor.kind === 'missions'
+                        ? 'Editar misión'
+                        : 'Editar premio'
+                  }}
+                </h2>
+                <button
+                  class="button"
+                  autofocus
+                  (click)="editing.set(null)"
+                  aria-label="Cerrar editor"
+                >
+                  ✕
+                </button>
+              </div>
+              @if (editor.kind === 'badges') {
+                @let b = doc.settings.badges[editor.index];
+                ><label
+                  >Nombre<input
+                    [value]="b.title"
+                    (input)="edit('badges', editor.index, 'title', $event)" /></label
+                ><label
+                  >Cómo se consigue<textarea
+                    [value]="b.description"
+                    (input)="edit('badges', editor.index, 'description', $event)"
+                  ></textarea>
+                </label>
+                <div class="fields">
+                  <label
+                    >Rareza<select
+                      [value]="b.rarity"
+                      (change)="edit('badges', editor.index, 'rarity', $event)"
+                    >
+                      @for (r of rarities; track r) {
+                        <option [value]="r">{{ rarityLabels[r] }}</option>
+                      }
+                    </select></label
+                  ><label
+                    >Puntos<input
+                      type="number"
+                      min="0"
+                      [value]="b.points"
+                      (input)="edit('badges', editor.index, 'points', $event, true)" /></label
+                  ><label
+                    >Icono<select
+                      [value]="b.icon ?? 'award'"
+                      (change)="edit('badges', editor.index, 'icon', $event)"
+                    >
+                      @for (icon of icons; track icon) {
+                        <option [value]="icon">{{ icon }}</option>
+                      }
+                    </select></label
+                  ><label
+                    >Imagen propia<input
+                      type="file"
+                      accept="image/png,image/webp,image/jpeg,image/svg+xml"
+                      (change)="uploadImage($event, 'badge', editor.index)"
+                  /></label>
+                </div>
+                <label
+                  >Regla de concesión<select
+                    [value]="b.rule"
+                    (change)="edit('badges', editor.index, 'rule', $event)"
+                  >
+                    @for (r of badgeConditions; track r.key) {
+                      <option [value]="r.key">{{ r.label }}</option>
+                    }
+                  </select></label
+                >
+                <div class="fields">
+                  <label
+                    >Métrica<select
+                      [value]="b.metric"
+                      (change)="edit('badges', editor.index, 'metric', $event)"
+                    >
+                      <option value="">Sin métrica</option>
+                      @for (m of doc.settings.metrics; track m.key) {
+                        <option [value]="m.key">{{ m.label }}</option>
+                      }
+                    </select></label
+                  ><label
+                    >Umbral / puesto / número<input
+                      type="number"
+                      min="0"
+                      step="any"
+                      [value]="b.threshold"
+                      (input)="edit('badges', editor.index, 'threshold', $event, true)" /></label
+                  ><label
+                    >Actualizaciones consecutivas<input
+                      type="number"
+                      min="1"
+                      [value]="b.consecutive ?? 3"
+                      (input)="edit('badges', editor.index, 'consecutive', $event, true)" /></label
+                  ><label
+                    >Ámbito<select
+                      [value]="b.scope ?? 'update'"
+                      (change)="edit('badges', editor.index, 'scope', $event)"
+                    >
+                      <option value="update">Una actualización</option>
+                      <option value="challenge">Todo el reto</option>
+                    </select></label
+                  >
+                </div>
+                <label class="check"
+                  ><input
+                    type="checkbox"
+                    [checked]="b.active"
+                    (change)="edit('badges', editor.index, 'active', $event)"
+                  />Activa en este reto</label
+                >
+                <p class="muted">Si se desactiva, quien ya la tiene la conserva.</p>
+                @if (b.rule === 'manual') {
+                  <label
+                    >Conceder en próxima publicación<select #manualCode>
+                      <option value="">Selecciona participante</option>
+                      @for (m of members(); track m.code) {
+                        <option [value]="m.code">{{ m.fullName }}</option>
+                      }
+                    </select></label
+                  ><button class="button" (click)="manual(b.id, manualCode.value)">
+                    Conceder insignia publicada
+                  </button>
+                }
+              }
+              @if (editor.kind === 'missions') {
+                @let m = doc.settings.missions[editor.index];
+                ><label
+                  >Título<input
+                    [value]="m.title"
+                    (input)="edit('missions', editor.index, 'title', $event)" /></label
+                ><label
+                  >Objetivo visible<textarea
+                    [value]="m.description"
+                    (input)="edit('missions', editor.index, 'description', $event)"
+                  ></textarea></label
+                ><label
+                  >Quién gana<select
+                    [value]="m.kind === 'first' || m.kind === 'most' ? 'solo' : m.kind"
+                    (change)="setMissionKind(editor.index, $event)"
+                  >
+                    <option value="solo">Ganador único</option>
+                    <option value="all">Para todos</option>
+                    <option value="collective">Entre todos</option>
+                    <option value="zones">Por zonas</option>
+                  </select></label
+                >
+                @if (m.kind === 'first' || m.kind === 'most') {
+                  <label
+                    >Gana<select
+                      [value]="m.kind"
+                      (change)="edit('missions', editor.index, 'kind', $event)"
+                    >
+                      <option value="first">El primero en llegar</option>
+                      <option value="most">Quien más consiga</option>
+                    </select></label
+                  >
+                }
+                <div class="fields">
+                  <label
+                    >Se mide con<select
+                      [value]="m.metric"
+                      (change)="edit('missions', editor.index, 'metric', $event)"
+                    >
+                      <option value="puntos">Puntos</option>
+                      <option value="racha">Racha</option>
+                      @for (metric of doc.settings.metrics; track metric.key) {
+                        <option [value]="metric.key">{{ metric.label }}</option>
+                      }
+                    </select></label
+                  ><label
+                    >Objetivo numérico<input
+                      type="number"
+                      min="0"
+                      [value]="m.threshold"
+                      (input)="edit('missions', editor.index, 'threshold', $event, true)" /></label
+                  ><label
+                    >Comienza<input
+                      type="date"
+                      [value]="m.start"
+                      (change)="edit('missions', editor.index, 'start', $event)" /></label
+                  ><label
+                    >Termina<input
+                      type="date"
+                      [value]="m.end"
+                      (change)="edit('missions', editor.index, 'end', $event)" /></label
+                  ><label
+                    >Recompensa<input
+                      type="number"
+                      min="0"
+                      [value]="m.reward"
+                      (input)="edit('missions', editor.index, 'reward', $event, true)"
+                  /></label>
+                </div>
+                <label class="check"
+                  ><input
+                    type="checkbox"
+                    [checked]="m.featured"
+                    (change)="edit('missions', editor.index, 'featured', $event)"
+                  />Destacar en Inicio</label
+                ><button
+                  class="button danger"
+                  (click)="remove('missions', editor.index); editing.set(null)"
+                >
+                  Eliminar misión
+                </button>
+              }
+              @if (editor.kind === 'prizes') {
+                @let p = doc.prizes[editor.index];
+                ><label
+                  >Nombre<input
+                    [value]="p.name"
+                    (input)="editPrize(editor.index, 'name', $event)" /></label
+                ><label
+                  >Descripción<textarea
+                    [value]="p.description ?? ''"
+                    (input)="editPrize(editor.index, 'description', $event)"
+                  ></textarea></label
+                ><label
+                  >Tipo<select
+                    [value]="p.kind ?? 'position'"
+                    (change)="editPrize(editor.index, 'kind', $event)"
+                  >
+                    <option value="position">Posición</option>
+                    <option value="milestone">Hito</option>
+                    <option value="zone">Zona</option>
+                    <option value="special">Especial</option>
+                    <option value="raffle">Sorteo</option>
+                  </select></label
+                >
+                <div class="fields">
+                  @if (p.kind === 'position') {
+                    <label
+                      >Puesto<input
+                        type="number"
+                        min="1"
+                        [value]="p.rankingPosition"
+                        (input)="editPrize(editor.index, 'rankingPosition', $event, true)"
+                    /></label>
+                  }
+                  @if (p.kind === 'milestone' || p.kind === 'special' || p.kind === 'zone') {
+                    <label
+                      >{{
+                        p.kind === 'milestone'
+                          ? 'Umbral de puntos'
+                          : p.kind === 'zone'
+                            ? 'Equipo (vacío = ganador)'
+                            : 'Criterio: improved, missions o clave de métrica'
+                      }}<input
+                        [value]="p.parameter ?? ''"
+                        (input)="editPrize(editor.index, 'parameter', $event)"
+                    /></label>
+                  }
+                  <label
+                    >Valor estimado (€)<input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      [value]="p.estimatedValue"
+                      (input)="editPrize(editor.index, 'estimatedValue', $event, true)" /></label
+                  ><label
+                    >Imagen<input
+                      type="file"
+                      accept="image/png,image/webp,image/jpeg"
+                      (change)="uploadImage($event, 'prize', editor.index)"
+                  /></label>
+                </div>
+                <button class="button danger" (click)="removePrize(editor.index)">
+                  Eliminar premio
+                </button>
+              }
+              <div class="savebar">
+                <span>{{ saveStatus() }}</span
+                ><button class="button primary" (click)="closeEditor()">
+                  Guardar borrador y cerrar
+                </button>
+              </div>
+            </div>
+            <aside class="preview-side">
+              <p class="kicker">Así se verá en el portal</p>
+              <app-portal-preview [document]="doc" [kind]="editor.kind" [index]="editor.index" />
+              <p class="muted">Los resultados se completan con cada publicación de datos.</p>
+            </aside>
+          </dialog>
+        </div>
+      }
+    }
+  </main>
+</div>

@@ -180,3 +180,5 @@ dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
   .portal-ranking .streak { grid-column: 3; }
   .portal-ranking td[colspan] { grid-column: 1 / -1; }
 }
+
+.milestone-list,.mini-badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.milestone-note{margin-top:12px;font-weight:700}.milestone-list .achieved{background:#dff0e3}.mini-badges{font-size:12px;color:#7a4fb0}.prize-cut td{background:#fff3cc;font-size:13px;font-weight:700}.next-target{background:#ffc72c}.team-cards{display:grid;gap:24px}.team-card{display:grid;gap:12px;padding:12px 0;border-bottom:1px solid #e6e9da}.team-emblem{display:grid;place-items:center;width:44px;height:48px;color:white;font-weight:800;border:2px solid #10261a;border-radius:12px}.team-name{flex:1}.team-members{list-style:none;padding:0;display:grid;gap:12px}.team-members li{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:center}.team-members meter{width:100%}.mission-week{display:grid;gap:18px}.profile-fields meter{width:100%;grid-column:1/-1}

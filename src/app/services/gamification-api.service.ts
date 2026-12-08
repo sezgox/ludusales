@@ -20,10 +20,10 @@ export class GamificationApiService {
     ).pipe(map((response) => ({ ...response, gamifications: response.gamifications.map((gamification) => this.withEffectiveStatus(gamification)) })));
   }
 
-  detail(companyPublicId: string, gamificationPublicId: string) {
+  detail(companyPublicId: string, gamificationPublicId: string, preview=false) {
     return this.http.get<{ ok: true; gamification: GamificationDetail }>(
       this.endpoint(
-        `/companies/${encodeURIComponent(companyPublicId)}/gamifications/${encodeURIComponent(gamificationPublicId)}`,
+        `/companies/${encodeURIComponent(companyPublicId)}/gamifications/${encodeURIComponent(gamificationPublicId)}${preview?'?preview=1':''}`,
       ),
       this.credentials,
     ).pipe(map((response) => ({ ...response, gamification: this.withEffectiveStatus(response.gamification) })));
