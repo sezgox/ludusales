@@ -1,15 +1,12 @@
 <div class="admin">
   <a class="skip" href="#admin-content">Ir al contenido</a>
   <aside class="sidebar">
-    <a class="brand" routerLink="/admin/empresas"
-      ><img ngSrc="assets/pages/landing/home/mark.png" width="32" height="32" alt="" /><span
-        >Ludus Sales</span
-      ></a
-    ><span class="admin-tag">Admin</span>
+    <a class="brand" routerLink="/admin/empresas"><svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#1E7A3C"/><path d="M7 20L13 8M12 20L18 8M17 20L22 10" stroke="#FFC72C" stroke-width="2.8" stroke-linecap="round"/></svg><span>Ludus <small>Sales</small></span></a><span class="admin-tag">Admin</span>
+    <div class="ctx">
     <label
       >Empresa<select [value]="companyId()" [disabled]="busy()" (change)="selectCompany($event)">
         @for (c of companies(); track c.public_id) {
-          <option [value]="c.public_id">{{ c.name }}</option>
+          <option [value]="c.public_id" [selected]="c.public_id===companyId()">{{ c.name }}</option>
         }
       </select></label
     >
@@ -18,23 +15,27 @@
         >Reto<select [value]="challengeId()" [disabled]="busy()" (change)="selectChallenge($event)">
           <option value="">Sin reto</option>
           @for (c of challenges(); track c.publicId) {
-            <option [value]="c.publicId">{{ c.title }} · {{ c.status }}</option>
+            <option [value]="c.publicId" [selected]="c.publicId===challengeId()">{{ c.title }} · {{ statusLabel(c.status) }}</option>
           }
           <option value="new">+ Nuevo reto</option>
         </select></label
       >
     }
+    </div>
     <nav aria-label="Secciones del admin">
       @for (item of sections; track item[0]) {
+        @if(item[0]==='reto'){<span class="nav-label">Reto activo</span>}
+        @if(item[0]==='datos'){<span class="nav-label">Operación</span>}
         <a
           [routerLink]="['/admin', item[0]]"
           [queryParams]="query()"
           [attr.aria-current]="section === item[0] ? 'page' : null"
-          ><span aria-hidden="true">{{ item[2] }}</span
+          ><svg [lucideIcon]="item[2]" [size]="20" aria-hidden="true"></svg
           >{{ item[1] }}</a
         >
       }
     </nav>
+    <div class="sync"><b>Última subida: {{ company()?.lastUpload?(company()!.lastUpload|date:'EEE d MMM'):'—' }}</b><span>Siguiente: {{ company()?.nextUpload?(company()!.nextUpload|date:'EEE d MMM'):'—' }}</span></div>
     <button class="logout" (click)="logout()">Cerrar sesión</button>
   </aside>
   <main
@@ -42,23 +43,23 @@
     tabindex="-1"
     [attr.role]="section === 'vista-previa' ? 'presentation' : null"
   >
-    <header class="topbar">
+    @if(section!=='empresas'){<header class="topbar">
       <div>
         <a routerLink="/admin/empresas">Empresas</a> <span aria-hidden="true">›</span>
         {{ company()?.name }}
         @if (challenge()) {
           <span aria-hidden="true">›</span> {{ challenge()?.title }}
-          <span class="status">{{ challenge()?.status }}</span>
+          <span class="status">{{ statusLabel(challenge()?.status) }}</span>
         }
       </div>
       @if (challengeId()) {
-        <a class="button" routerLink="/admin/vista-previa" [queryParams]="query()">Ver portal</a>
+        <a class="button" [routerLink]="section==='vista-previa'?'/admin/reto':'/admin/vista-previa'" [queryParams]="query()">{{ section==='vista-previa'?'Volver a panel':'Ver portal' }}</a>
       }
-    </header>
+    </header>}
     <div class="heading">
       <div>
         <p class="kicker">Admin Ludus Sales</p>
-        <h1>{{ title }}</h1>
+        <h1>{{ section==='reto'?(challenge()?.title??title):title }}</h1>
         <p class="muted">
           {{
             section === 'empresas'
@@ -68,7 +69,7 @@
         </p>
       </div>
       @if (section === 'empresas') {
-        <a class="button primary" href="#new-company">+ Nueva empresa</a>
+        <button class="button primary" (click)="showNewCompany.set(true)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nueva empresa</button>
       } @else if (document()) {
         <div class="actions">
           <span class="muted" role="status">{{ saveStatus() }}</span
@@ -89,22 +90,7 @@
     @if (loading()) {
       <p class="card" role="status">Cargando el espacio de administración…</p>
     } @else if (section === 'empresas') {
-      <div class="kpis">
-        <article class="card">
-          <strong>{{ companies().length }}</strong
-          ><span>empresas</span>
-        </article>
-        <article class="card">
-          <strong>{{ company()?.people ?? 0 }}</strong
-          ><span>participantes · {{ company()?.name }}</span>
-        </article>
-        <article class="card yellow">
-          <strong>{{
-            company()?.lastUpload ? (company()?.lastUpload | date: 'd MMM') : '—'
-          }}</strong
-          ><span>última subida · {{ company()?.name }}</span>
-        </article>
-      </div>
+      <div class="kpis"><article class="card"><strong>{{ companies().length }}</strong><span>empresas</span></article><article class="card"><strong>{{ activeCompanyCount() }}</strong><span>retos activos</span></article><article class="card"><strong>{{ participantCount() }}</strong><span>participantes</span></article><article class="card"><strong>{{ company()?.nextUpload?(company()!.nextUpload|date:'EEE d'):'—' }}</strong><span>próxima subida · {{ company()?.name }}</span></article></div>
       <div class="table-wrap card">
         <table>
           <caption class="sr-only">
@@ -129,7 +115,7 @@
                 </th>
                 <td>{{ c.challengeTitle ?? '—' }}</td>
                 <td>
-                  <span class="status">{{ c.challengeStatus ?? 'Sin reto' }}</span>
+                  <span class="status">{{ statusLabel(c.challengeStatus) }}</span>
                 </td>
                 <td>{{ c.people }}</td>
                 <td>{{ c.lastUpload ? (c.lastUpload | date: 'd MMM, HH:mm') : '—' }}</td>
@@ -161,8 +147,8 @@
           </tbody>
         </table>
       </div>
-      <section id="new-company" class="card">
-        <h2>Nueva empresa</h2>
+      @if(showNewCompany()){<div class="company-modal-bg"><dialog adminModal class="company-dialog" aria-labelledby="new-company-title" (cancel)="showNewCompany.set(false)"><button class="button close-dialog" (click)="showNewCompany.set(false)" aria-label="Cerrar nueva empresa">✕</button><section id="new-company">
+        <h2 id="new-company-title">Nueva empresa</h2>
         <form
           class="fields"
           (submit)="$event.preventDefault(); createCompany(companyName, companyEmail, companyCode)"
@@ -184,7 +170,7 @@
               autocomplete="off" /></label
           ><button class="button primary" [disabled]="busy()">Crear empresa</button>
         </form>
-      </section>
+      </section></dialog></div>}
     } @else if (!document()) {
       <section class="card empty">
         <h2>{{ companyId() ? 'Todavía no hay retos' : 'Selecciona una empresa' }}</h2>
@@ -232,7 +218,7 @@
                         [value]="doc.general.endAt"
                         (change)="setGeneral('endAt', $event)" /></label
                     ><label
-                      >Unidad de puntos<input
+                      >Abreviatura<input
                         [value]="doc.general.rankingUnit"
                         (input)="setGeneral('rankingUnit', $event)" /></label
                     ><label
@@ -243,6 +229,7 @@
                         [value]="doc.general.valuePrecision"
                         (input)="setGeneral('valuePrecision', $event, true)"
                     /></label>
+                    <label>Nombre de los puntos<input [value]="doc.settings.pointsName??'Ludu Points'" (input)="setSetting('pointsName',value($event))"><small>Así se llaman en todo el portal.</small></label>
                     <fieldset class="full">
                       <legend>Días de actualización</legend>
                       <div class="actions">
@@ -457,6 +444,7 @@
                       </div>
                     }
                     <button class="button" (click)="add('rules')">+ Añadir regla</button>
+                    <h3>Ejemplo del simulador</h3><p class="muted">Valores iniciales del simulador de Reto y reglas.</p><div class="fields">@for(metric of doc.settings.metrics;track metric.key){<label>{{ metric.label }}<input type="number" min="0" [value]="doc.settings.simulatorExample?.[metric.key]??0" (input)="setSimulatorExample(metric.key,$event)"></label>}</div>
                     <div class="fields">
                       <label
                         >Racha: actualizaciones seguidas<input
@@ -587,7 +575,7 @@
             <div class="actions">
               @for (t of teams(); track t.id) {
                 <button class="button" (click)="team.set(t)">
-                  <span class="color-dot" [style.background]="t.color"></span>{{ t.name }}
+                  <span class="team-emblem" [style.background]="t.color">@if(t.imageKey){<img [ngSrc]="media(t.imageKey!)" width="48" height="54" alt="">}@else{ {{ t.name.slice(0,2).toUpperCase() }} }</span><strong>{{ t.name }}</strong>
                 </button>
               }
             </div>
@@ -603,7 +591,7 @@
                   type="color"
                   [value]="team().color"
                   (input)="setTeam('color', $event)" /></label
-              ><button class="button primary" [disabled]="busy()">
+              ><label>Escudo del equipo<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" (change)="teamImage($event)"></label><button class="button primary" [disabled]="busy()">
                 {{ team().id ? 'Guardar equipo' : 'Crear equipo' }}
               </button>
             </form>
@@ -1057,10 +1045,7 @@
         }
         @case ('vista-previa') {
           <div class="preview-full">
-            <p class="notice">
-              Vista previa del borrador · acceso exclusivo del admin · resultados de la última
-              publicación
-            </p>
+            <header class="preview-toolbar"><p>Vista previa del borrador · resultados de la última publicación</p><a class="button primary" routerLink="/admin/reto" [queryParams]="query()">Volver a panel</a></header>
             <app-challenge-portal
               [previewCompany]="previewCompany()"
               [previewChallenge]="portalDraft()"
@@ -1192,7 +1177,7 @@
                     (change)="edit('badges', editor.index, 'active', $event)"
                   />Activa en este reto</label
                 >
-                <p class="muted">Si se desactiva, quien ya la tiene la conserva.</p>
+                <p class="muted">Si se desactiva, quien ya la tiene la conserva.</p><button class="button danger" (click)="remove('badges',editor.index);editing.set(null)">Eliminar insignia definitivamente</button>
                 @if (b.rule === 'manual') {
                   <label
                     >Conceder en próxima publicación<select #manualCode>
@@ -1369,4 +1354,5 @@
       }
     }
   </main>
+  <nav class="admin-tabbar" aria-label="Navegación móvil del admin">@for(item of sections;track item[0]){@if(mobileSections.has(item[0])){<a [routerLink]="['/admin',item[0]]" [queryParams]="query()" [attr.aria-current]="section===item[0]?'page':null"><svg [lucideIcon]="item[2]" [size]="20" aria-hidden="true"></svg><span>{{ item[0]==='reto'?'Reto':item[0]==='datos'?'Datos':item[1] }}</span></a>}}</nav>
 </div>

@@ -5,9 +5,11 @@ import type { Badge, Mission } from '../../models/challenge';
 import { rarityLabels, missionLabels } from '../../models/challenge';
 import type { Prize } from '../../models/gamification';
 import { ApiUrlService } from '../../services/api-url.service';
+import { LucideDynamicIcon, LucideZap, LucideFlag, LucideFlame, LucideRocket, LucideTrendingUp, LucideTrophy, LucideCrown, LucideCheck, LucideSmile, LucideGem, LucideStar, LucideTarget, LucideShieldCheck, LucideUsers, LucideSwords, LucideClock, LucideAward, provideLucideIcons } from '@lucide/angular';
 @Component({
   selector: 'app-portal-preview',
-  imports: [DecimalPipe, NgOptimizedImage],
+  imports: [DecimalPipe, NgOptimizedImage, LucideDynamicIcon],
+  providers: [provideLucideIcons(LucideZap, LucideFlag, LucideFlame, LucideRocket, LucideTrendingUp, LucideTrophy, LucideCrown, LucideCheck, LucideSmile, LucideGem, LucideStar, LucideTarget, LucideShieldCheck, LucideUsers, LucideSwords, LucideClock, LucideAward)],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (shownBadge(); as b) {
@@ -16,7 +18,7 @@ import { ApiUrlService } from '../../services/api-url.service';
           @if (image(b.imageKey, b.imageUrl); as url) {
             <img [ngSrc]="url" width="80" height="80" alt="" />
           } @else {
-            <span aria-hidden="true">{{ symbol(b.icon) }}</span>
+            <svg [lucideIcon]="b.icon || 'award'" [size]="38" aria-hidden="true"></svg>
           }</span
         ><strong>{{ b.title }}</strong
         ><span>{{ rarityLabels[b.rarity] }} · +{{ b.points }} pts</span>

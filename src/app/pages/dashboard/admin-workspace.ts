@@ -42,6 +42,7 @@ import type {
 } from '../../models/gamification';
 import { ChallengePortal } from '../challenge-portal/challenge-portal';
 import { PortalPreview } from './portal-preview';
+import { LucideDynamicIcon, LucideBuilding2, LucideBookOpen, LucideUsers, LucideAward, LucideTarget, LucideGift, LucideUpload, LucideSettings, provideLucideIcons } from '@lucide/angular';
 
 @Directive({ selector: 'dialog[adminModal]' })
 class AdminModal {
@@ -51,19 +52,20 @@ class AdminModal {
   }
 }
 const sections = [
-  ['empresas', 'Empresas', '▦'],
-  ['reto', 'Configurar reto', '⚑'],
-  ['participantes', 'Participantes', '♧'],
-  ['insignias', 'Insignias', '✦'],
-  ['misiones', 'Misiones', '◎'],
-  ['premios', 'Premios', '♜'],
-  ['datos', 'Subir datos', '↑'],
-  ['ajustes', 'Acceso y privacidad', '⚙'],
+  ['empresas', 'Empresas', 'building-2'],
+  ['reto', 'Configurar reto', 'book-open'],
+  ['participantes', 'Participantes', 'users'],
+  ['insignias', 'Insignias', 'award'],
+  ['misiones', 'Misiones', 'target'],
+  ['premios', 'Premios', 'gift'],
+  ['datos', 'Subir datos', 'upload'],
+  ['ajustes', 'Acceso y privacidad', 'settings'],
 ] as const;
 type Collection = 'metrics' | 'rules' | 'minimums' | 'badges' | 'missions' | 'milestones';
 @Component({
   selector: 'app-admin-workspace',
   imports: [
+    LucideDynamicIcon,
     ChallengePortal,
     AdminModal,
     RouterLink,
@@ -75,6 +77,7 @@ type Collection = 'metrics' | 'rules' | 'minimums' | 'badges' | 'missions' | 'mi
   templateUrl: './admin-workspace.html',
   styleUrl: './admin-workspace.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers:[provideLucideIcons(LucideBuilding2,LucideBookOpen,LucideUsers,LucideAward,LucideTarget,LucideGift,LucideUpload,LucideSettings)],
 })
 export class AdminWorkspace {
   private readonly admin = inject(AdminApiService);
@@ -89,6 +92,11 @@ export class AdminWorkspace {
   readonly section = (this.route.snapshot.data['adminSection'] as string) ?? 'empresas';
   readonly title = sections.find((s) => s[0] === this.section)?.[1] ?? 'Vista previa';
   readonly companies = signal<CompanySummary[]>([]);
+  readonly showNewCompany=signal(false);
+  readonly activeCompanyCount=computed(()=>this.companies().filter(c=>c.challengeStatus==='active').length);
+  readonly participantCount=computed(()=>this.companies().reduce((n,c)=>n+c.people,0));
+  readonly mobileSections=new Set(['empresas','reto','insignias','misiones','datos']);
+  statusLabel(status:string|null|undefined){return status==='active'?'Activo':status==='draft'?'Borrador':status==='closed'||status==='inactive'?'Finalizado':'Sin reto';}
   readonly companyId = signal('');
   readonly challenges = signal<Gamification[]>([]);
   readonly challengeId = signal('');
@@ -105,14 +113,7 @@ export class AdminWorkspace {
       ...snapshot,
       ...d.general,
       imageUrl: d.coverKey ? this.media(d.coverKey) : null,
-      challengeInfo: snapshot.challengeInfo
-        ? {
-            ...snapshot.challengeInfo,
-            ...d.settings,
-            metrics: d.settings.metrics,
-            projection: snapshot.challengeInfo.projection,
-          }
-        : null,
+      challengeInfo: { ...d.settings,metrics:d.settings.metrics,projection:snapshot.challengeInfo?.projection??null },
     };
   });
   readonly detail = signal<GamificationDetail | null>(null);
@@ -419,6 +420,11 @@ export class AdminWorkspace {
   }
   remove(collection: Collection, index: number) {
     const d = this.document();
+    if(d&&(collection==='missions'||collection==='badges')){
+      const item=d.settings[collection][index];
+      if(item){const awarded=this.detail()?.ranking.some(e=>collection==='badges'?e.calculation?.badgeIds.includes(item.id):e.calculation?.missionAwards?.some(a=>a.id===item.id));
+        if(awarded&&!confirm(`«${item.title}» ya ha dado puntos. Al eliminarla se retirarán y se restarán en la siguiente publicación. ¿Continuar?`))return;}
+    }
     if (d)
       this.change({
         ...d,
@@ -610,6 +616,11 @@ export class AdminWorkspace {
       );
       this.challenges.update((c) => [result.gamification, ...c]);
       await this.loadChallenge(result.gamification.publicId);
+      const draft = this.document();
+      if (draft && !draft.prizes.length) this.change({ ...draft, prizes: [1, 2, 3].map(position => ({
+        publicId: crypto.randomUUID(), name: `Premio ${position}.º puesto`, kind: 'position' as const,
+        rankingPosition: position, description: '', parameter: '', estimatedValue: null, pictureKey: null,
+      })) });
       await this.router.navigate(['/admin/reto'], { queryParams: this.query() });
     });
   }
@@ -629,6 +640,7 @@ export class AdminWorkspace {
       email.value = '';
       code.value = '';
       this.feedback.set('Empresa creada.');
+      this.showNewCompany.set(false);
     });
   }
   async updateCompany(name: HTMLInputElement, email: HTMLInputElement) {
@@ -790,6 +802,8 @@ export class AdminWorkspace {
   }
   removePrize(index: number) {
     const d = this.document();
+    const prize=d?.prizes[index];
+    if(prize?.kind==='position'&&prize.rankingPosition!=null&&prize.rankingPosition<=3){this.feedback.set('El podio de los tres primeros puestos es obligatorio. Puedes editar sus premios.');return;}
     if (d) this.change({ ...d, prizes: d.prizes.filter((_, i) => i !== index) });
     this.editing.set(null);
   }
@@ -816,6 +830,8 @@ export class AdminWorkspace {
       [key]: this.number(event),
     });
   }
+  setSimulatorExample(key:string,event:Event){this.setSetting('simulatorExample',{...this.document()?.settings.simulatorExample,[key]:this.number(event)});}
+  async teamImage(event:Event){const input=event.target as HTMLInputElement;const file=input.files?.[0];if(!file)return;await this.run(async()=>{const image=await this.images.toUploadableWebp(file);const result=await firstValueFrom(this.admin.image(this.challengeId(),image));this.team.update(t=>({...t,imageKey:result.key}));});input.value='';}
   setHidden(key: string, event: Event) {
     const hidden = this.document()?.settings.hiddenMetrics ?? [];
     this.setSetting(

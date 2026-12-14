@@ -23,7 +23,7 @@ export type CompanySummary = {
   challengeStatus?: string;
   nextUpload?: string | null;
 };
-export type Team = { id: string; name: string; color: string };
+export type Team = { id: string; name: string; color: string; imageKey?:string|null };
 export const badgeConditions: Array<{ key: BadgeRule; label: string }> = [
   { key: 'metric', label: 'Primera vez que una métrica supera un valor' },
   { key: 'points', label: 'Umbral de puntos' },

@@ -95,13 +95,15 @@ export class ChallengePortal {
   readonly badgeDetail = signal<Badge | null>(null);
   readonly simulator = signal<Record<string, number>>({});
   readonly info = computed(() => this.challenge()?.challengeInfo);
+  readonly pointsName = computed(()=>this.info()?.pointsName??'Ludu Points');
   readonly projection = computed(() => this.info()?.projection);
   readonly rankingMode=computed(()=>this.info()?.rankingMode??(this.info()?.showTeams?'both':'individual'));
   readonly nav = computed(() => navItems.filter(item=>(!this.info()?.enabledPages || item.path==='mas' || this.info()!.enabledPages!.includes(item.path)) && (item.path!=='equipos'||this.rankingMode()!=='individual') && (item.path!=='ranking'||this.rankingMode()!=='teams')));
   readonly primaryRankingPath=computed(()=>this.rankingMode()==='teams'?'/dashboard/equipos':'/dashboard/ranking');
   readonly openedTeam=signal<string|null>(null);
   readonly teamWeekly=signal(false);
-  readonly sortedTeams=computed(()=>[...(this.projection()?.teams??[])].sort((a,b)=>this.teamWeekly()?(b.weekAverage??0)-(a.weekAverage??0):a.position-b.position));
+  readonly sortedTeams=computed(()=>{const teams=[...(this.projection()?.teams??[])].sort((a,b)=>this.teamWeekly()?(b.weekAverage??0)-(a.weekAverage??0):a.position-b.position);return teams.map((t,i)=>({...t,position:this.teamWeekly()?1+teams.filter(other=>(other.weekAverage??0)>(t.weekAverage??0)).length:t.position}));});
+  readonly teamDuel=computed(()=>{const [left,right]=this.sortedTeams();if(!left||!right)return null;const a=this.teamWeekly()?left.weekAverage??0:left.average,b=this.teamWeekly()?right.weekAverage??0:right.average;return{left,right,a,b,difference:a-b,share:a+b?100*a/(a+b):50};});
   readonly nextMilestone=computed(()=>this.projection()?.milestones?.find(m=>!m.achieved));
   readonly nextPrize=computed(()=>{const person=this.participant();return person?this.challenge()?.prizes.filter(p=>p.kind==='milestone'&&Number(p.parameter)>Number(person.score)).sort((a,b)=>Number(a.parameter)-Number(b.parameter))[0]:null;});
   readonly nextPrizeDistance=computed(()=>Number(this.nextPrize()?.parameter??0)-Number(this.participant()?.score??0));
@@ -117,11 +119,9 @@ export class ChallengePortal {
     return Array.from(new Set(this.ranking().flatMap((entry) => entry.customFields?.[field] || []))).sort((a, b) => a.localeCompare(b, 'es'));
   });
   readonly filteredRanking = computed(() => {
-    const query = searchKey(this.search());
     const zone = this.selectedZone();
     const field = this.zoneField();
-    const rows = this.ranking().filter((entry) => searchKey(entry.fullName).includes(query) &&
-      (!field || !zone || entry.customFields?.[field] === zone));
+    const rows = this.ranking().filter((entry) => !field || !zone || entry.customFields?.[field] === zone);
     if (this.rankingView() === 'improved') return rows.sort((a, b) => (b.calculation?.positionChangeFromStart??0)-(a.calculation?.positionChangeFromStart??0));
     return this.weekly() ? rows.sort((a, b) => (b.calculation?.weekPoints ?? 0) - (a.calculation?.weekPoints ?? 0)) : rows;
   });
@@ -133,9 +133,15 @@ export class ChallengePortal {
     .sort((left, right) => (right.positionChange ?? 0) - (left.positionChange ?? 0)).slice(0, 3));
   readonly missions = computed(() => (this.info()?.missions ?? []).filter(({ kind }) => !this.missionFilter() || (this.missionFilter()==='solo' ? kind==='first'||kind==='most' : kind===this.missionFilter())));
   readonly featuredMissions = computed(() => (this.info()?.missions ?? []).filter((mission) => mission.featured && this.missionResult(mission)?.status === 'active'));
-  readonly badges = computed(() => (this.info()?.badges ?? []).filter((badge) => badge.active && (!this.badgeFilter() || badge.rarity === this.badgeFilter())));
+  readonly badges = computed(() => (this.info()?.badges ?? []).filter((badge) => (badge.active||this.unlockedBadges().has(badge.id)) && (!this.badgeFilter() || badge.rarity === this.badgeFilter())));
   readonly unlockedBadges = computed(() => new Set(this.ranking().flatMap((entry) => entry.calculation?.badgeIds ?? [])));
   readonly ownBadges = computed(() => (this.info()?.badges ?? []).filter((badge) => this.participant()?.calculation?.badgeIds.includes(badge.id)));
+  readonly ownMissions=computed(()=>(this.info()?.missions??[]).filter(m=>this.participant()?.calculation?.missionAwards?.some(a=>a.id===m.id)));
+  readonly newlyUnlocked=computed(()=>{const date=this.projection()?.dataDate;if(!date)return null;const ids=new Set(this.ranking().flatMap(e=>(e.calculation?.badgeAwards??[]).filter(a=>a.date===date).map(a=>a.id)));return [...(this.info()?.badges??[])].filter(b=>ids.has(b.id)).sort((a,b)=>this.rarities.indexOf(b.rarity)-this.rarities.indexOf(a.rarity))[0]??null;});
+  readonly rarityCollection=computed(()=>this.rarities.map(rarity=>({rarity,label:this.rarityLabels[rarity],total:this.info()?.badges.filter(b=>b.rarity===rarity).length??0,count:this.info()?.badges.filter(b=>b.rarity===rarity&&this.unlockedBadges().has(b.id)).length??0})));
+  readonly weeklyMissionPoints=computed(()=>{const today=this.now().toISOString().slice(0,10);return(this.info()?.missions??[]).filter(m=>m.start<=today&&m.end>=today).reduce((n,m)=>n+m.reward,0);});
+  readonly prizeCutCode=computed(()=>{const candidates=this.positionPrizes().flatMap(p=>this.prizeCandidates(p));return candidates.sort((a,b)=>b.position-a.position)[0]?.participantCode;});
+  readonly visibleTeams=computed(()=>this.projection()?.teams.filter(t=>!this.selectedZone()||t.name===this.selectedZone())??[]);
   readonly simulatedPoints = computed(() => (this.info()?.rules ?? []).reduce((sum, rule) => sum +
     (this.simulator()[rule.metric] ?? 0) * rule.rate * (rule.multiplier === null ? 1 : rule.multiplier - 1), 0));
   readonly simulatorMetrics = computed(() => {
@@ -217,6 +223,7 @@ export class ChallengePortal {
   readonly sessionError = signal(false);
 
   constructor() {
+    effect(()=>{const defaults=this.info()?.simulatorExample;if(defaults)untracked(()=>this.simulator.set({...defaults}));});
     effect(()=>{
       const info=this.info();if(!info)return;
       if(this.previewCompany())return;
@@ -255,14 +262,33 @@ export class ChallengePortal {
     });
   }
 
-  portalPath(section:string,code?:string){return this.previewCompany()?['/admin/vista-previa']:['/dashboard',section,...(code?[code]:[])];}
+  portalPath(section:string,code?:string){return this.previewCompany()?['/admin/vista-previa']:['/dashboard',section==='persona'?'ficha':section,...(code?[code]:[])];}
+  historyQuery(challenge:string, code?:string){return this.previewCompany()?{gamification:challenge,company:this.company()?.public_id,view:code?'ficha':'inicio',participant:code}:{gamification:challenge};}
   portalQuery(section:string,code?:string){return this.previewCompany()?{...this.query(),company:this.company()?.public_id,view:section,participant:code}:{...this.query()};}
   rowPosition(entry:RankingEntry):number {
     if(!this.weekly() && this.rankingView()!=='improved')return entry.position;
     const value=(e:RankingEntry)=>this.rankingView()==='improved'?(e.calculation?.positionChangeFromStart??0):(e.calculation?.weekPoints??0);
     return 1+this.ranking().filter(e=>value(e)>value(entry)).length;
   }
-  rankingBadges(entry:RankingEntry){return (this.info()?.badges??[]).filter(b=>entry.calculation?.badgeIds.includes(b.id));}
+  rankingBadges(entry:RankingEntry){return (this.info()?.badges??[]).filter(b=>entry.calculation?.badgeIds.includes(b.id)).sort((a,b)=>(entry.calculation?.badgeAwards?.find(x=>x.id===b.id)?.date??'').localeCompare(entry.calculation?.badgeAwards?.find(x=>x.id===a.id)?.date??'')).slice(0,3);}
+  matchesSearch(entry:RankingEntry){const term=searchKey(this.search());return !!term&&searchKey(entry.fullName).includes(term);}
+  entryZone(entry:RankingEntry){return entry.calculation?.teamName??(this.zoneField()?entry.customFields?.[this.zoneField()!]:undefined)??'—';}
+  textParts(text:string):Array<{text:string;code?:string}>{
+    const parts:Array<{text:string;code?:string}>=[];let remaining=text;
+    while(remaining){const match=this.ranking().map(e=>({e,index:remaining.indexOf(e.fullName)})).filter(x=>x.index>=0).sort((a,b)=>a.index-b.index||b.e.fullName.length-a.e.fullName.length)[0];if(!match){parts.push({text:remaining});break;}if(match.index)parts.push({text:remaining.slice(0,match.index)});parts.push({text:match.e.fullName,code:match.e.participantCode});remaining=remaining.slice(match.index+match.e.fullName.length);}return parts;
+  }
+  missionCountdown(mission:Mission){const end=Date.parse(mission.end+'T00:00:00Z'),time=Math.max(0,end-this.now().getTime());if(!time)return'Finalizada';const hours=Math.ceil(time/3_600_000);return hours>=24?`${Math.floor(hours/24)} d ${hours%24} h`:`${hours} h`;}
+  badgePercentage(badge:Badge){return this.ranking().length?Math.round(this.participantsWithBadge(badge).length*100/this.ranking().length):0;}
+  prizeCandidates(prize:Prize):RankingEntry[]{
+    const eligible=this.ranking().filter(e=>e.calculation?.eligible!==false);
+    if((prize.kind??'position')==='position')return eligible.filter(e=>e.position===prize.rankingPosition);
+    if(prize.kind==='milestone')return eligible.filter(e=>+e.score>=Number(prize.parameter));
+    if(prize.kind==='zone'){const zones=prize.parameter?[prize.parameter]:(this.projection()?.teams.filter(t=>t.position===1).map(t=>t.name)??[]);return eligible.filter(e=>zones.includes(this.entryZone(e)));}
+    if(prize.kind==='raffle')return eligible;
+    const criterion=prize.parameter,field=this.info()?.metrics.find(m=>m.key===criterion)?.label;
+    const merit=(e:RankingEntry)=>criterion==='improved'?e.calculation?.positionChangeFromStart??0:criterion==='missions'?e.calculation?.missionAwards?.length??0:field?Number(e.customFields?.[field]??0):0;
+    const highest=Math.max(0,...eligible.map(merit));return highest?eligible.filter(e=>merit(e)===highest):[];
+  }
   initials(entry: RankingEntry): string {
     return entry.fullName.split(/\s+/).slice(0, 2).map((part) => part.charAt(0)).join('').toLocaleUpperCase('es');
   }
@@ -280,8 +306,9 @@ export class ChallengePortal {
 
   previousTv(): void { this.tvSlide.update((slide) => (slide + tvViews.length - 1) % tvViews.length); }
 
-  missionResult(mission: Mission) { return this.projection()?.missions.find(({ id }) => id === mission.id); }
+  missionResult(mission: Mission) { const result=this.projection()?.missions.find(({id})=>id===mission.id);if(!result)return undefined;const today=this.now().toISOString().slice(0,10);return{...result,status:today<mission.start?'upcoming':today>=mission.end?'closed':result.status}; }
   missionKindLabel(mission: Mission): string { return missionLabels[mission.kind]; }
+  metricLabel(key: string): string { return this.info()?.metrics.find(metric => metric.key === key)?.label ?? key; }
 
   prizeLabel(prize: Prize): string {
     if (prize.rankingPosition) return `${prize.rankingPosition}.º puesto`;

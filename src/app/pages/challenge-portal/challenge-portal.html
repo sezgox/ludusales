@@ -2,8 +2,8 @@
   <a class="skip-link" href="#contenido-reto">Ir al contenido</a>
   <aside class="sidebar">
     <a class="brand" [routerLink]="portalPath('inicio')" [queryParams]="portalQuery('inicio')" aria-label="Ludus Sales, inicio del reto">
-      <img ngSrc="assets/pages/landing/home/mark.png" width="32" height="32" alt="" priority>
-      <strong>Ludus Sales</strong>
+      <svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#1E7A3C"/><path d="M7 20L13 8M12 20L18 8M17 20L22 10" stroke="#FFC72C" stroke-width="2.8" stroke-linecap="round"/></svg>
+      <strong>Ludus <small>Sales</small></strong>
     </a>
     <p class="company">{{ company()?.name }}</p>
     <nav aria-label="Portal del reto">
@@ -15,6 +15,7 @@
         </a>
       }
     </nav>
+    @if(challenge()?.rankingPublishedAt;as updated){<div class="sync"><b>Actualizado {{ updated|date:'EEE d MMM, HH:mm' }}</b>@if(nextUpdate();as next){<span>Siguiente: {{ next|date:'EEE d MMM' }}</span>}</div>}
     @if(!previewCompany()){<button class="logout" type="button" (click)="logout()">
       <svg lucideIcon="log-out" [size]="19" aria-hidden="true"></svg>
       <span>Cerrar sesión</span>
@@ -33,58 +34,50 @@
       @if (companyHistory()?.records?.length) {
         <section aria-labelledby="records-title"><h2 id="records-title">Salón de la fama</h2><div class="challenge-grid">
           @for (record of companyHistory()?.records; track record.title) {
-            <article class="card"><p class="label">{{ record.title }}</p><h3>{{ record.name }}</h3><p>{{ record.value | number:'1.0-6' }} {{ record.unit }}</p></article>
+            <article class="card"><p class="label">{{ record.title }}</p><h3><a [routerLink]="portalPath('persona',record.code)" [queryParams]="historyQuery(record.challenge,record.code)">{{ record.name }}</a></h3><p>{{ record.value | number:'1.0-6' }} {{ record.unit }}</p></article>
           }
         </div></section>
       }
       <div class="history-list">
         @for (item of completed(); track item.publicId) {
           <article class="card history-item">
-            <div><p class="label">Finalizado · {{ (item.actualEndAt ?? item.endAt).slice(0, 10) | date:'d MMM yyyy' }}</p><h2>{{ item.title }}</h2></div>
+            <div><p class="label">{{ item.startAt | date:'d MMM yyyy' }} – {{ (item.actualEndAt ?? item.endAt).slice(0, 10) | date:'d MMM yyyy' }}</p><h2>{{ item.title }}</h2></div>
             @if (item.outcome === 'achieved') { <span class="chip">Meta conseguida</span> }
             @if (item.outcome === 'missed') { <span class="chip">Meta no alcanzada</span> }
-            <a class="button" routerLink="/dashboard/inicio" [queryParams]="{ gamification: item.publicId }">Ver resultado</a>
+            <a class="button" [routerLink]="portalPath('inicio')" [queryParams]="historyQuery(item.publicId)">Ver resultado</a>
             @if (companyHistory()?.podiums?.[item.publicId]; as finalPodium) {
-              <ol class="final-podium" aria-label="Podio final">@for (place of finalPodium; track $index) {<li>{{ place.position }}.º {{ place.name }} · {{ place.score | number:'1.0-6' }} {{ item.rankingUnit }}</li>}</ol>
+              <ol class="final-podium" aria-label="Podio final">@for (place of finalPodium; track $index) {<li>{{ place.position }}.º <a [routerLink]="portalPath('persona',place.code)" [queryParams]="historyQuery(item.publicId,place.code)">{{ place.name }}</a> · {{ place.score | number:'1.0-6' }} {{ item.rankingUnit }}</li>}</ol>
+            }
+            @if(companyHistory()?.specialPrizes?.[item.publicId];as prizes){
+              <div class="history-prizes"><h3>Premios especiales</h3>
+                @for(prize of prizes;track prize.id){
+                  <p><strong>{{ prize.title }}</strong> ·
+                    @for(winner of prize.winners;track winner.code){<a [routerLink]="portalPath('ficha',winner.code)" [queryParams]="historyQuery(item.publicId,winner.code)">{{ winner.name }}</a>{{ $last?'':', ' }}}
+                  </p>
+                }
+              </div>
             }
           </article>
         } @empty { <p class="card">Aún no hay retos finalizados.</p> }
       </div>
     } @else if (challenge(); as current) {
-      @if (current.rankingPublishedAt && section !== 'tv') {
-        <p class="muted update-stamp">Actualizado el {{ current.rankingPublishedAt | date:'d MMM, HH:mm' }}
-          @if (nextUpdate(); as date) { · Siguiente {{ date | date:'EEEE d MMM' }}}
-        </p>
-      }
       @switch (section) {
         @case ('inicio') {
           @if (current.imageUrl; as cover) {
-            <div class="challenge-cover"><img [ngSrc]="cover" fill alt="" sizes="(max-width: 760px) 100vw, 1120px" priority></div>
+            <div class="challenge-cover"><img [ngSrc]="cover" fill alt="" sizes="(max-width: 760px) 100vw, 75vw" priority></div>
           }
           <section class="card hero" aria-labelledby="challenge-title">
             <div class="hero-copy">
-              <p class="label">{{ company()?.name }}</p><h1 id="challenge-title">{{ current.title }}</h1>
-              <p class="countdown">{{ timerLabel() }}</p>
-              <div class="actions">
-                <a class="button primary" [routerLink]="portalPath(rankingMode()==='teams'?'equipos':'ranking')" [queryParams]="portalQuery(rankingMode()==='teams'?'equipos':'ranking')">Ver ranking</a>
-                <a class="button" [routerLink]="portalPath('reto')" [queryParams]="portalQuery('reto')">Reto y reglas</a>
-                @if (tvAvailable()) { <a class="button" [routerLink]="portalPath('tv')" [queryParams]="portalQuery('tv')">Modo TV</a> }
-              </div>
+              <p class="label">{{ current.title }} · {{ current.startAt|date:'d MMM' }}–{{ current.endAt|date:'d MMM' }}</p>
+              <h1 id="challenge-title" class="big-days">{{ timerLabel() }}</h1>
+              @if(current.goal;as goal){<div class="hero-goal"><div class="section-heading"><strong id="goal-title">Meta del equipo</strong><strong>{{ calculatedGoal()|number:scoreDigits() }} {{ current.goalUnit }} / {{ goal|number:scoreDigits() }} {{ current.goalUnit }}</strong></div><progress [value]="goalBar()" max="100" aria-labelledby="goal-title"></progress>@if(nextMilestone();as milestone){<p class="milestone-note">Al {{ milestone.percentage }} %, {{ milestone.reward }} @if(milestone.points){ · +{{ milestone.points }} pts para todos. }</p>}</div>}
+              <a class="sr-only" [routerLink]="portalPath('reto')" [queryParams]="portalQuery('reto')">{{ current.title }}: reto y reglas</a>
             </div>
-            @if(rankingMode()!=='teams'){<div class="hero-podium">
-              <h2>{{ current.status === 'active' ? 'Podio actual' : 'Podio final' }}</h2>
-              <ng-container *ngTemplateOutlet="podiumCards; context: { $implicit: current.rankingUnit }" />
-            </div>} @else {<div class="hero-podium"><h2>Equipos en cabeza</h2>@for(team of sortedTeams().slice(0,3);track team.name){<p><b>{{ team.position }}.º {{ team.name }}</b> · {{ team.average | number:'1.0-2' }} pts de media</p>}</div>}
+            <div class="hero-podium" aria-label="Podio actual">
+              @if(rankingMode()!=='teams'){<ng-container *ngTemplateOutlet="podiumCards; context: { $implicit: current.rankingUnit }"/>}
+              @else{@for(team of sortedTeams().slice(0,3);track team.name){<p><b>{{ team.position }}.º {{ team.name }}</b> · {{ team.average|number:'1.0-2' }} pts de media</p>}}
+            </div>
           </section>
-          @if (current.goal; as goal) {
-            <section class="card goal" aria-labelledby="goal-title">
-              <div class="section-heading"><div><p class="label">Entre todos</p><h2 id="goal-title">Meta colectiva</h2></div><strong class="percentage">{{ goalPercentage() }} %</strong></div>
-              <p>{{ calculatedGoal() | number:scoreDigits() }} de {{ goal | number:scoreDigits() }} {{ current.goalUnit }}</p>
-              <progress [value]="goalBar()" max="100" aria-labelledby="goal-title"></progress>
-              @if(nextMilestone();as milestone){<p class="milestone-note">Al {{ milestone.percentage }} % · {{ milestone.reward }} @if(milestone.points){ · +{{ milestone.points }} pts para todos }</p>}
-              @if(projection()?.milestones?.length){<div class="milestone-list">@for(m of projection()?.milestones;track m.id){<span class="chip" [class.achieved]="m.achieved">{{ m.achieved?'✓ ':'' }}{{ m.percentage }} %</span>}</div>}
-            </section>
-          }
           @if (featuredMissions().length) {
             <section aria-labelledby="featured-missions-title">
               <div class="section-heading"><h2 id="featured-missions-title">Misiones de esta semana</h2><a class="button" [routerLink]="portalPath('misiones')" [queryParams]="portalQuery('misiones')">Ver misiones</a></div>
@@ -96,7 +89,7 @@
               <h2 id="news-title">Novedades de la última actualización</h2>
               <ul class="news">
                 @for (item of projection()?.news?.slice(0, 4); track $index) {
-                  <li>{{ item.text }}</li>
+                  <li><ng-container *ngTemplateOutlet="linkedText;context:{$implicit:item.text}"/></li>
                 } @empty {
                   @for (entry of highlights(); track entry.participantCode) {
                     <li><a [routerLink]="portalPath('ficha',entry.participantCode)" [queryParams]="portalQuery('ficha',entry.participantCode)">{{ entry.fullName }}</a> subió {{ entry.positionChange === 1 ? '1 puesto' : entry.positionChange + ' puestos' }}.</li>
@@ -107,59 +100,39 @@
           }
         }
         @case ('ranking') {
-          <header class="page-heading">
-            <p class="label">{{ current.title }}</p><h1>Ranking</h1>
-            <p>{{ ranking().length }} {{ ranking().length === 1 ? 'participante' : 'participantes' }} · Los empates comparten puesto.</p>
-          </header>
-          <section class="card" aria-labelledby="ranking-title">
-            <div class="section-heading ranking-tools">
-              <h2 id="ranking-title">Clasificación</h2>
-              <div class="ranking-filters">
-                <label><span>Vista</span><select #viewSelect [value]="rankingView()" (change)="setRankingView(viewSelect.value)"><option value="individual">Individual</option>@if (projection()?.teams?.length) {<option value="zones">Zonas</option>}<option value="improved">Más mejorados</option></select></label>
-                @if (projection() && rankingView() !== 'zones') {
-                  <label><span>Periodo</span><select #periodSelect (change)="weekly.set(periodSelect.value === 'weekly')"><option value="total">Total</option><option value="weekly">Esta semana</option></select></label>
-                }
-                @if (zones().length) {
-                  <label><span>Zona</span><select #zoneFilter [value]="selectedZone()" (change)="selectedZone.set(zoneFilter.value)"><option value="">Todas</option>@for (zone of zones(); track zone) {<option [value]="zone">{{ zone }}</option>}</select></label>
-                }
-                <label><span>Buscar participante</span><input #participantSearch type="search" [value]="search()" (input)="search.set(participantSearch.value)"></label>
-              </div>
+          <header class="page-heading"><p class="label">{{ current.title }}</p><h1>Ranking</h1><p>{{ ranking().length }} participantes · los empates comparten puesto · <a [routerLink]="portalPath('reto')" [queryParams]="portalQuery('reto')">Cómo se calculan los puntos</a></p></header>
+          @if(rankingMode()==='both'){<div class="seg"><a class="button dark" [routerLink]="portalPath('ranking')" [queryParams]="portalQuery('ranking')" aria-current="page">Individual</a><a class="button" [routerLink]="portalPath('equipos')" [queryParams]="portalQuery('equipos')">Equipos</a></div>}
+          <section class="ranking-section" aria-labelledby="ranking-title">
+            <h2 id="ranking-title" class="sr-only">Clasificación general</h2>
+            <div class="ranking-filters">
+              <label>Vista<select #viewSelect [value]="rankingView()" (change)="setRankingView(viewSelect.value)"><option value="individual">Individual</option>@if(projection()?.teams?.length){<option value="zones">Zonas</option>}<option value="improved">Más mejorados</option></select></label>
+              @if(projection()){<label>Periodo<select #periodSelect [value]="weekly()?'weekly':'total'" (change)="weekly.set(periodSelect.value==='weekly')"><option value="total">Total</option><option value="weekly">Esta semana</option></select></label>}
+              @if(zones().length){<label>Zona<select #zoneFilter [value]="selectedZone()" (change)="selectedZone.set(zoneFilter.value)"><option value="">Todas</option>@for(zone of zones();track zone){<option [value]="zone">{{ zone }}</option>}</select></label>}
+              <label class="find-person">Encuéntrate<input #participantSearch type="search" [value]="search()" (input)="search.set(participantSearch.value)" placeholder="Tu nombre"></label>
             </div>
-            @if (rankingView() === 'zones') {
-              <ng-container *ngTemplateOutlet="teamTable" />
-            } @else {
-            <div class="table-wrap">
-              <table class="portal-ranking" role="table">
-                <thead><tr><th scope="col">Puesto</th><th scope="col">Participante</th><th scope="col" class="numeric">{{ current.rankingUnit }}</th><th scope="col" class="numeric">Cambio</th><th scope="col" class="numeric">Al de arriba</th>@if (projection()) {<th scope="col">Opta a premio</th><th scope="col" class="numeric">Racha</th>}</tr></thead>
-                <tbody>
-                  @for (entry of filteredRanking(); track entry.participantCode) {
-                    <tr>
-                      <td><span class="place" [class.leader]="rowPosition(entry) === 1">{{ rowPosition(entry) }}.º</span></td>
-                      <th scope="row"><a class="person" [routerLink]="portalPath('ficha',entry.participantCode)" [queryParams]="portalQuery('ficha',entry.participantCode)"><ng-container *ngTemplateOutlet="avatar; context: { $implicit: entry }" /><span>{{ entry.fullName }}<span class="mini-badges">@for(b of rankingBadges(entry);track b.id){<span [attr.title]="b.title" [attr.aria-label]="b.title" role="img">✦</span>}</span>@if (zoneField(); as field) {<small class="muted">{{ entry.customFields?.[field] }}</small>}</span></a></th>
-                      <td class="numeric score" [attr.data-caption]="current.rankingUnit">{{ (weekly() ? entry.calculation?.weekPoints : entry.score) | number:scoreDigits() }}</td>
-                      <td class="numeric">
-                        @if ((rankingView()==='improved'?entry.calculation?.positionChangeFromStart:entry.positionChange); as change) {
-                          <span class="sr-only">{{ change > 0 ? 'Sube ' + change + ' puestos' : 'Baja ' + -change + ' puestos' }}</span>
-                          <strong aria-hidden="true" [class.up]="change > 0" [class.down]="change < 0">{{ change > 0 ? '▲ ' + change : '▼ ' + -change }}</strong>
-                        }
-                        @else { <span class="muted">—</span> }
-                      </td>
-                      <td class="numeric muted">{{ entry.calculation?.distance!=null?(entry.calculation!.distance|number:scoreDigits()):'—' }}</td>
-                      @if (projection()) {
-                        <td class="eligibility" data-caption="Opta a premio"><span [class.up]="entry.calculation?.eligible">{{ entry.calculation?.eligible ? 'Sí' : entry.calculation?.minimumsMissing?.join(' · ') || '—' }}</span></td>
-                        <td class="numeric streak" data-caption="Racha">{{ entry.calculation?.streak || '—' }}</td>
-                      }
-                    </tr>
-                    @if(rankingView()==='individual'&&!weekly()&&$index===positionPrizes().length-1&&positionPrizes().length){<tr class="prize-cut"><td [attr.colspan]="projection()?7:5">Línea de premios por posición · también hay premios por hito y especiales</td></tr>}
-                  } @empty { <tr><td [attr.colspan]="projection() ? 6 : 4">{{ ranking().length ? 'Sin coincidencias.' : 'Aún no hay puntuaciones publicadas.' }}</td></tr> }
-                </tbody>
-              </table>
-            </div>
-            }
+            @if(rankingView()==='zones'){<ng-container *ngTemplateOutlet="teamTable"/>} @else {
+            <div class="table-wrap"><table class="portal-ranking" role="table"><caption>Clasificación general</caption><thead><tr><th>Puesto</th><th>Cambio</th><th>Participante</th><th>Zona</th><th class="numeric">{{ pointsName() }}</th><th class="numeric">Al de arriba</th><th>Opta a premio</th><th class="numeric">Racha</th></tr></thead><tbody>
+              @for(entry of filteredRanking();track entry.participantCode){
+                <tr [class.hit]="matchesSearch(entry)">
+                  <td class="c-pos"><span class="place" [class.gold]="rowPosition(entry)===1" [class.silver]="rowPosition(entry)===2" [class.bronze]="rowPosition(entry)===3">{{ rowPosition(entry) }}</span></td>
+                  <td class="c-chg">@let change=rankingView()==='improved'?entry.calculation?.positionChangeFromStart:entry.positionChange;<strong [class.up]="(change??0)>0" [class.down]="(change??0)<0">{{ change==null?'—':change>0?'▲ '+change:change<0?'▼ '+(-change):'=' }}</strong></td>
+                  <th scope="row" class="c-who"><a class="person" [routerLink]="portalPath('ficha',entry.participantCode)" [queryParams]="portalQuery('ficha',entry.participantCode)"><ng-container *ngTemplateOutlet="avatar;context:{$implicit:entry}"/><span>{{ entry.fullName }}<span class="mini-badges">@for(b of rankingBadges(entry);track b.id){<span [attr.title]="b.title" [attr.aria-label]="b.title" role="img">✦</span>}</span></span></a></th>
+                  <td class="c-zone">{{ entryZone(entry) }}</td>
+                  <td class="numeric score c-pts">{{ (weekly()?entry.calculation?.weekPoints:entry.score)|number:scoreDigits() }} <small>pts</small></td>
+                  <td class="numeric c-dist">{{ entry.calculation?.distance!=null?(entry.calculation!.distance|number:scoreDigits()):'—' }}</td>
+                  <td class="eligibility c-elig"><span [class.up]="entry.calculation?.eligible">{{ entry.calculation?entry.calculation.eligible?'Sí':entry.calculation.minimumsMissing.join(' · '):'Sin datos de mínimos' }}</span></td>
+                  <td class="numeric streak c-streak">{{ entry.calculation?.streak||'—' }}</td>
+                  <td class="c-meta">{{ entryZone(entry) }} · {{ entry.calculation?.eligible?'Opta a premio':entry.calculation?.minimumsMissing?.join(' · ')||'Sin datos de mínimos' }} @if(entry.calculation?.streak){ · Racha {{ entry.calculation?.streak }} }</td>
+                </tr>
+                @if(rankingView()==='individual'&&!weekly()&&entry.participantCode===prizeCutCode()){<tr class="prize-cut"><td colspan="9">Línea de premios por posición · por debajo aún hay premios por hito y especiales</td></tr>}
+              } @empty{<tr><td colspan="9">No hay participantes para esta zona.</td></tr>}
+            </tbody></table></div>}
+            <p class="legend">▲/▼ puestos desde la última actualización · racha de actualizaciones sumando</p>
           </section>
         }
         @case ('misiones') {
-          <header class="page-heading"><p class="label">{{ current.title }}</p><h1>Misiones</h1></header>
+          <header class="page-heading"><p class="label">{{ current.title }}</p><h1>Misiones</h1><p>Objetivos extra que dan puntos. Todos podéis participar.</p><div class="mission-points"><strong>{{ weeklyMissionPoints() }}</strong><span>pts en juego esta semana</span></div></header>
+          <section class="mission-how" aria-label="Tipos de misión"><div><strong>Ganador único</strong><p>Solo el mejor se lleva la recompensa.</p></div><div><strong>Para todos los que lo logren</strong><p>Todos los que lleguen al objetivo ganan.</p></div><div><strong>Entre todos</strong><p>Si el equipo llega junto, ganáis todos.</p></div><div><strong>Por zonas</strong><p>La zona ganadora suma para cada miembro.</p></div></section>
           <div class="actions" role="group" aria-label="Filtrar por tipo de misión">
             <button class="button" type="button" [attr.aria-pressed]="missionFilter() === ''" (click)="missionFilter.set('')">Todas</button>
             @for (kind of missionKinds; track kind) {<button class="button" type="button" [attr.aria-pressed]="missionFilter() === kind" (click)="missionFilter.set(kind)">{{ missionFilterLabels[kind] }}</button>}
@@ -168,13 +141,15 @@
         }
         @case ('insignias') {
           <header class="page-heading"><p class="label">{{ current.title }}</p><h1>Colección de insignias</h1><p>{{ unlockedBadges().size }} de {{ info()?.badges?.length ?? 0 }} desbloqueadas por el equipo</p></header>
+          <div class="collection-bar" aria-label="Colección por rareza">@for(item of rarityCollection();track item.rarity){<div [class]="item.rarity" [style.flex]="item.total||1"><b>{{ item.count }}/{{ item.total }}</b><span>{{ item.label }}</span></div>}</div>
+          @if(newlyUnlocked();as badge){<section class="card newly-unlocked"><p class="label">Recién desbloqueada · última actualización</p><h2>{{ badge.title }}</h2><p>{{ badge.description }}</p><strong>{{ rarityLabels[badge.rarity] }} · +{{ badge.points }} pts</strong></section>}
           <div class="actions" role="group" aria-label="Filtrar por rareza">
             <button class="button" type="button" [attr.aria-pressed]="badgeFilter() === ''" (click)="badgeFilter.set('')">Todas</button>
             @for (rarity of rarities; track rarity) {<button class="button" type="button" [attr.aria-pressed]="badgeFilter() === rarity" (click)="badgeFilter.set(rarity)">{{ rarityLabels[rarity] }}</button>}
           </div>
           <div class="challenge-grid">
             @for (badge of badges(); track badge.id) {
-              <button type="button" class="card badge-card" (click)="showBadge(badge, badgeDialog)">
+              <button type="button" class="card badge-card" [class.locked]="!participantsWithBadge(badge).length" (click)="showBadge(badge, badgeDialog)">
                 <app-portal-preview [badge]="badge" />
                 <span>{{ participantsWithBadge(badge).length ? participantsWithBadge(badge).length + ' participantes' : 'Bloqueada' }}</span>
               </button>
@@ -184,9 +159,11 @@
         @case ('equipos') {
           <header class="page-heading"><p class="label">{{ current.title }}</p><h1>Ranking por equipos</h1></header>
           <div class="actions" role="group" aria-label="Periodo de equipos"><button class="button" [attr.aria-pressed]="!teamWeekly()" (click)="teamWeekly.set(false)">Total</button><button class="button" [attr.aria-pressed]="teamWeekly()" (click)="teamWeekly.set(true)">Esta semana</button></div>
+          @if(rankingMode()==='both'){<div class="seg"><a class="button" [routerLink]="portalPath('ranking')" [queryParams]="portalQuery('ranking')">Individual</a><a class="button dark" [routerLink]="portalPath('equipos')" [queryParams]="portalQuery('equipos')" aria-current="page">Equipos</a></div>}
+          @if(teamDuel();as duel){<section class="card team-duel"><div class="section-heading"><p class="label">Duelo por el 1.er puesto</p><strong>{{ duel.difference|number:'1.0-2' }} pts de diferencia</strong></div><h2>{{ duel.left.name }} contra {{ duel.right.name }}</h2><div class="tug"><div [style.width.%]="duel.share" [style.background]="duel.left.color">{{ duel.a|number:'1.0-2' }}</div><div [style.background]="duel.right.color">{{ duel.b|number:'1.0-2' }}</div></div></section>}
           <section class="card team-cards" aria-label="Ranking por equipos">
             @if (info()?.showTeams) {
-              @for(team of sortedTeams();track team.id??team.name){<article class="team-card"><div class="section-heading"><span class="team-emblem" [style.background]="team.color??'#1e7a3c'">{{ team.name.slice(0,2).toUpperCase() }}</span><div class="team-name"><h2>{{ team.position }}.º {{ team.name }}</h2><p>{{ team.count }} personas · {{ team.change==null?'Sin cambios':team.change>0?'▲ '+team.change:team.change<0?'▼ '+(-team.change):'=' }}</p></div><strong>{{ (teamWeekly()?team.weekAverage:team.average)|number:'1.0-2' }} pts de media</strong></div><p>MVP: {{ teamMvp(team.mvpCode)?.fullName??'—' }}</p><button class="button" [attr.aria-expanded]="openedTeam()===team.name" (click)="openedTeam.set(openedTeam()===team.name?null:team.name)">{{ openedTeam()===team.name?'Ocultar equipo':'Ver equipo' }}</button>@if(openedTeam()===team.name){<ul class="team-members">@for(member of team.members;track member.code){<li><a [routerLink]="['/dashboard/ficha',member.code]" [queryParams]="query()">{{ member.name }}</a><meter [value]="member.score" [max]="team.total||1" [attr.aria-label]="'Aportación de '+member.name"></meter><strong>{{ member.score|number:scoreDigits() }}</strong></li>}</ul>}</article>}@empty{<p>Todavía no hay resultados por equipos.</p>}
+              @for(team of sortedTeams();track team.id??team.name){<article class="team-card"><div class="section-heading"><span class="team-emblem" [style.background]="team.color??'#1e7a3c'">@if(team.imageUrl;as image){<img [ngSrc]="image" width="48" height="54" alt="">}@else{ {{ team.name.slice(0,2).toUpperCase() }} }</span><div class="team-name"><h2>{{ team.position }}.º {{ team.name }}</h2><p>{{ team.count }} personas · {{ team.change==null?'Sin cambios':team.change>0?'▲ '+team.change:team.change<0?'▼ '+(-team.change):'=' }} @if(team.streak){ · racha {{ team.streak }} }</p></div><strong>{{ (teamWeekly()?team.weekAverage:team.average)|number:'1.0-2' }} pts de media</strong></div><p>MVP: @if(teamMvp(team.mvpCode);as mvp){<a [routerLink]="portalPath('ficha',mvp.participantCode)" [queryParams]="portalQuery('ficha',mvp.participantCode)">{{ mvp.fullName }}</a>}@else{—}</p><button class="button" [attr.aria-expanded]="openedTeam()===team.name" (click)="openedTeam.set(openedTeam()===team.name?null:team.name)">{{ openedTeam()===team.name?'Ocultar equipo':'Ver equipo' }}</button>@if(openedTeam()===team.name){<ul class="team-members">@for(member of team.members;track member.code){<li><a [routerLink]="portalPath('ficha',member.code)" [queryParams]="portalQuery('ficha',member.code)">{{ member.name }}</a><meter [value]="member.score" [max]="team.total||1" [attr.aria-label]="'Aportación de '+member.name"></meter><strong>{{ member.score|number:scoreDigits() }}</strong></li>}</ul>}</article>}@empty{<p>Todavía no hay resultados por equipos.</p>}
             }
             @else {<p>El ranking por equipos no está activado para este reto.</p>}
           </section>
@@ -219,11 +196,14 @@
             @if (calculated.rules.length) {
               <section class="card rules" aria-labelledby="points-title">
                 <h2 id="points-title">Cómo se ganan puntos</h2>
-                <ul class="rules-list">@for (rule of calculated.rules; track $index) {<li><strong>{{ rule.label }}</strong> · {{ rule.multiplier === null ? (rule.rate | number:scoreDigits()) + ' por unidad' : '×' + (rule.multiplier | number:'1.0-3') }}</li>}</ul>
+                <ul class="rules-list">@for (rule of calculated.rules; track $index) {<li><strong>{{ rule.label }}</strong> · {{ rule.multiplier === null ? (rule.rate | number:scoreDigits()) + ' por unidad' : '×' + (rule.multiplier | number:'1.0-3') }}</li>}
+                  @if(calculated.streak;as streak){<li><strong>Racha</strong> · +{{ streak.points }} {{ pointsName() }} cada {{ streak.length }} actualizaciones consecutivas sumando puntos.</li>}
+                  <li><strong>Misiones</strong> · Consigue los objetivos y suma la recompensa de cada misión.</li><li><strong>Insignias</strong> · Cada insignia añade sus puntos una sola vez.</li>
+                </ul>
               </section>
               <section class="card" aria-labelledby="simulator-title">
                 <h2 id="simulator-title">¿Cuántos puntos sumarías?</h2>
-                <div class="ranking-filters">@for (metric of simulatorMetrics(); track metric.key) {<label>{{ metric.label }}<input #measure type="number" min="0" step="any" value="0" (input)="setSimulator(metric.key, measure)"></label>}</div>
+                <div class="ranking-filters">@for (metric of simulatorMetrics(); track metric.key) {<label>{{ metric.label }}<input #measure type="number" min="0" step="any" [value]="simulator()[metric.key] ?? 0" (input)="setSimulator(metric.key, measure)"></label>}</div>
                 <p class="percentage" aria-live="polite">{{ simulatedPoints() | number:scoreDigits() }} {{ current.rankingUnit }}</p>
               </section>
             }
@@ -232,6 +212,10 @@
                 <ul>@for (rule of calculated.minimums; track $index) {<li>{{ rule.label }}</li>}</ul>
               </section>
             }
+          }
+          @if(info();as calculated){
+            @if(calculated.tieBreakers.length){<section class="card"><h2>En caso de empate</h2><ol>@for(key of calculated.tieBreakers;track key){<li>{{ metricLabel(key) }}</li>}</ol></section>}
+            <section class="card"><h2>¿Hay un error en tus datos?</h2><p>{{ calculated.dataIssueInstructions || 'Contacta con la persona responsable del reto e indica el dato y la fecha que necesitas revisar.' }}</p></section>
           }
           @if (current.rules.length) {
             <section class="card rules" aria-labelledby="rules-title">
@@ -245,7 +229,7 @@
         @case ('tv') {
           @if (tvMode()) {
             <header class="page-heading tv-heading">
-              <div><p class="label">{{ company()?.name }}</p><h1>{{ current.title }}</h1></div>
+              <div><p class="label">{{ company()?.name }}</p><h1>{{ current.title }}</h1><p>Actualizado {{ current.rankingPublishedAt | date:'d MMM, HH:mm' }} · {{ daysLeft() }} días restantes</p></div>
               <div class="actions">
                 <button class="button" type="button" [attr.aria-pressed]="tvPaused()" (click)="tvPaused.set(!tvPaused())">Pausar rotación</button>
                 <button class="button" type="button" (click)="previousTv()">Vista anterior</button>
@@ -259,11 +243,11 @@
               <h2 id="tv-slide-title">{{ tvTitle() }}</h2>
               @switch (tvSlide()) {
                 @case (0) {
-                  <ol class="tv-ranking">
+                  @if(rankingMode()==='teams'){<ng-container *ngTemplateOutlet="teamTable"/>} @else {<ol class="tv-ranking">
                     @for (entry of tvRanking(); track entry.participantCode) {
                       <li><span class="place">{{ entry.position }}.º</span><strong>{{ entry.fullName }}</strong><span>{{ entry.score | number:scoreDigits() }} {{ current.rankingUnit }}</span></li>
                     } @empty {<li>Aún no hay puntuaciones publicadas.</li>}
-                  </ol>
+                  </ol>}
                 }
                 @case (1) {
                   @if (current.goal) {
@@ -273,15 +257,16 @@
                   }
                   @if (projection()?.teams?.length) {<ng-container *ngTemplateOutlet="teamTable" />}
                 }
-                @case (2) { <ul class="news">@for (item of projection()?.news?.slice(0, 4); track $index) {<li>{{ item.text }}</li>} @empty {<li>Aún no hay novedades publicadas.</li>}</ul> }
+                @case (2) { <ul class="news">@for (item of projection()?.news?.slice(0, 4); track $index) {<li><ng-container *ngTemplateOutlet="linkedText;context:{$implicit:item.text}"/></li>} @empty {<li>Aún no hay novedades publicadas.</li>}</ul> }
               }
+              @if(featuredMissions()[0];as mission){<footer class="tv-mission">Misión activa · {{ mission.title }} · +{{ mission.reward }} {{ pointsName() }}</footer>}
             </section>
           } @else {
             <section class="card empty"><h1>Modo TV desactivado</h1><a class="button" [routerLink]="portalPath('inicio')" [queryParams]="portalQuery('inicio')">Volver al portal</a></section>
           }
         }
         @case ('ficha') {
-          <a class="back-link" [routerLink]="primaryRankingPath()" [queryParams]="query()">← Volver al ranking</a>
+          <a class="back-link" [routerLink]="portalPath(rankingMode()==='teams'?'equipos':'ranking')" [queryParams]="portalQuery(rankingMode()==='teams'?'equipos':'ranking')">← Volver al ranking</a>
           @if (participant(); as entry) {
             <header class="card profile">
               <ng-container *ngTemplateOutlet="avatar; context: { $implicit: entry }" />
@@ -289,7 +274,7 @@
             </header>
             @if(nextPrize();as prize){<section class="card next-target"><p class="label">Tu próximo objetivo</p><h2>{{ nextPrizeDistance() | number:scoreDigits() }} pts para {{ prize.name }}</h2><progress [value]="+entry.score" [max]="+prize.parameter!" aria-label="Progreso hasta el premio"></progress></section>}
             <div class="profile-stats">
-              <section class="card"><h2>Puesto</h2><p class="percentage">{{ entry.position }}.º</p></section>
+              <section class="card"><h2>Puesto</h2><p class="percentage">{{ entry.position }}.º <small>{{ entry.positionChange==null?'':entry.positionChange>0?'▲ '+entry.positionChange:entry.positionChange<0?'▼ '+(-entry.positionChange):'=' }}</small></p></section>
               <section class="card"><h2>{{ current.rankingUnit }}</h2><p class="percentage">{{ entry.score | number:scoreDigits() }}</p></section>
               @if (pointsToNext(); as distance) {
                 <section class="card"><h2>Distancia al siguiente puesto</h2><p class="percentage">{{ distance | number:scoreDigits() }} {{ current.rankingUnit }}</p></section>
@@ -307,6 +292,7 @@
                 <section class="card"><h2>Insignias conseguidas</h2><ul class="rules-list">@for (badge of ownBadges(); track badge.id) {<li>{{ badge.title }} · <button type="button" class="button" (click)="shareBadge(badge, entry)">Compartir logro</button></li>}</ul></section>
               }
             }
+            @if(ownMissions().length){<section class="card"><h2>Misiones conseguidas</h2><ul class="rules-list">@for(mission of ownMissions();track mission.id){<li><strong>{{ mission.title }}</strong> · +{{ mission.reward }} pts</li>}</ul></section>}
             @if (current.rankingFieldHeaders?.length) {
               <section class="card" aria-labelledby="fields-title">
                 <h2 id="fields-title">Datos del ranking</h2>
@@ -345,7 +331,7 @@
   @if (badgeDetail(); as badge) {
     <form method="dialog"><button type="submit" class="button" autofocus>Cerrar</button></form>
     <span [class]="'medal ' + badge.rarity"><svg lucideIcon="award" [size]="40" aria-hidden="true"></svg></span>
-    <h2 id="badge-detail-title">{{ badge.title }}</h2><p>{{ rarityLabels[badge.rarity] }} · {{ badge.points }} puntos</p><p>{{ badge.description }}</p>
+    <h2 id="badge-detail-title">{{ badge.title }}</h2><p>{{ rarityLabels[badge.rarity] }} · {{ badge.points }} puntos</p><p>{{ badge.description }}</p><p>{{ badgePercentage(badge) }} % del equipo · {{ participantsWithBadge(badge).length }} personas</p>
     <ul>@for (entry of participantsWithBadge(badge); track entry.participantCode) {<li><a [routerLink]="portalPath('ficha',entry.participantCode)" [queryParams]="portalQuery('ficha',entry.participantCode)" (click)="badgeDialog.close()">{{ entry.fullName }}</a></li>} @empty {<li>Aún no la ha conseguido nadie.</li>}</ul>
   }
 </dialog>
@@ -353,22 +339,23 @@
 <ng-template #missionCard let-mission>
   @let result = missionResult(mission);
   <article class="card mission">
-    <p class="label">{{ missionKindLabel(mission) }} · {{ mission.end | date:'d MMM' }}</p>
-    <h3>{{ mission.title }}</h3><p>{{ mission.description }}</p>
+    <div class="section-heading"><p class="label">{{ mission.kind==='first'||mission.kind==='most'?'Ganador único':missionKindLabel(mission) }}</p><strong class="mission-countdown">{{ missionCountdown(mission) }}</strong></div>
+    <h3>{{ mission.title }}</h3><p>{{ mission.description }}</p><p class="mission-target">Objetivo: {{ mission.threshold|number:'1.0-2' }} · {{ mission.start|date:'d MMM' }}–{{ mission.end|date:'d MMM' }}</p>
     @if (result) {
       <p>{{ result.status === 'closed' ? 'Finalizada' : result.status === 'active' ? 'En juego' : 'Próximamente' }} · {{ result.winnerCount }} {{ result.winnerCount === 1 ? 'participante lo logró' : 'participantes lo lograron' }}</p>
       @if (mission.kind === 'collective' && mission.threshold > 0) {<progress [value]="result.progress" [max]="mission.threshold" [attr.aria-label]="'Progreso de ' + mission.title"></progress>}
       @if (mission.kind === 'first' || mission.kind === 'most' || mission.kind === 'zones') {
-        <ol>@for (leader of result.leaders; track $index) {<li>{{ leader.key }} · {{ leader.value | number:'1.0-2' }}</li>}</ol>
+        <ol>@for (leader of result.leaders; track $index) {<li>@if(leader.code){<a [routerLink]="portalPath('ficha',leader.code)" [queryParams]="portalQuery('ficha',leader.code)">{{ leader.key }}</a>}@else{ {{ leader.key }} } · {{ leader.value|number:'1.0-2' }}</li>}</ol>
       }
     }
-    <strong>+{{ mission.reward }} puntos</strong>
+    @if(result?.status==='closed'&&result?.winners?.length){<p>Ganadores: @for(person of result?.winners;track person.code){<a [routerLink]="portalPath('ficha',person.code)" [queryParams]="portalQuery('ficha',person.code)">{{ person.name }}</a> }</p>}
+    <footer class="mission-foot"><span>{{ mission.kind==='first'||mission.kind==='most'?'Premio para 1':mission.kind==='collective'?'Premio para todos':'Para cada uno' }}</span><strong><small>pts</small> +{{ mission.reward }}</strong></footer>
   </article>
 </ng-template>
 
 <ng-template #teamTable>
   <div class="table-wrap"><table><thead><tr><th scope="col">Puesto</th><th scope="col">Equipo</th><th scope="col" class="numeric">Media por persona</th><th scope="col" class="numeric">Total</th><th scope="col" class="numeric">Cambio</th><th scope="col">MVP</th></tr></thead>
-    <tbody>@for (team of projection()?.teams; track team.name) {
+    <tbody>@for (team of visibleTeams(); track team.name) {
       <tr><td>{{ team.position }}.º</td><th scope="row">{{ team.name }} <small>{{ team.count }} participantes</small></th><td class="numeric">{{ team.average | number:'1.0-2' }}</td><td class="numeric">{{ team.total | number:scoreDigits() }}</td><td class="numeric">{{ team.change ?? '—' }}</td>
         <td>@if (teamMvp(team.mvpCode); as mvp) {<a [routerLink]="portalPath('ficha',mvp.participantCode)" [queryParams]="portalQuery('ficha',mvp.participantCode)">{{ mvp.fullName }}</a>} @else {—}</td></tr>
     } @empty {<tr><td colspan="6">No hay resultados por zonas.</td></tr>}</tbody>
@@ -383,10 +370,11 @@
       <p class="label">{{ prizeLabel(prize) }}</p><h3>{{ prize.name }}</h3>
       @if (prize.description) {<p>{{ prize.description }}</p>}
       @if (prize.estimatedValue != null) {<p>Valor estimado: {{ prize.estimatedValue | currency:'EUR' }}</p>}
-      @if (prize.winners?.length) {<p>Ganadores: {{ prize.winners.join(', ') }}</p>}
+      @if (prize.winners?.length) {<p>Ganadores: <ng-container *ngTemplateOutlet="linkedText;context:{$implicit:prize.winners.join(', ')}"/></p>}
       @else if (prize.kind === 'raffle') {<p>{{ eligibleCount() }} participantes optan al sorteo.</p>}
-      @else if (prize.kind === 'milestone') {<p>Hito: {{ prize.parameter }} {{ challenge()?.rankingUnit }}</p>}
-      @else if (prizeCandidate(prize); as candidate) {<p>Puesto actual: {{ candidate.fullName }}</p>}
+      @else if (prize.kind === 'milestone') {<p>Hito: {{ prize.parameter }} pts · {{ prizeCandidates(prize).length }} ya lo tienen</p>}
+      @else if(prize.kind==='zone'||prize.kind==='special'){<p>Ahora: @for(person of prizeCandidates(prize);track person.participantCode){<a [routerLink]="portalPath('ficha',person.participantCode)" [queryParams]="portalQuery('ficha',person.participantCode)">{{ person.fullName }}</a> }@empty{Por decidir}</p>}
+      @else if (prizeCandidate(prize); as candidate) {<p>Ahora mismo: <a [routerLink]="portalPath('ficha',candidate.participantCode)" [queryParams]="portalQuery('ficha',candidate.participantCode)">{{ candidate.fullName }}</a></p>}
     </div>
   </article>
 </ng-template>
@@ -402,10 +390,11 @@
   <div class="podium">
     @for (entry of podium(); track entry.participantCode) {
       <a class="podium-place" [class.first-place]="entry.position === 1" [routerLink]="portalPath('ficha',entry.participantCode)" [queryParams]="portalQuery('ficha',entry.participantCode)">
-        <span class="place">{{ entry.position }}.º</span>
         <ng-container *ngTemplateOutlet="avatar; context: { $implicit: entry }" />
-        <strong>{{ entry.fullName }}</strong><span>{{ entry.score | number:scoreDigits() }} {{ unit }}</span>
+        <strong>{{ entry.fullName }}</strong><span>{{ entry.score|number:scoreDigits() }} pts</span><span class="podium-step" [class.gold]="entry.position===1" [class.silver]="entry.position===2" [class.bronze]="entry.position===3">{{ entry.position }}</span>
       </a>
     } @empty { <p>Aún no hay participantes en el ranking.</p> }
   </div>
 </ng-template>
+
+<ng-template #linkedText let-text>@for(part of textParts(text);track $index){@if(part.code){<a [routerLink]="portalPath('ficha',part.code)" [queryParams]="portalQuery('ficha',part.code)">{{ part.text }}</a>}@else{ {{ part.text }} }}</ng-template>
