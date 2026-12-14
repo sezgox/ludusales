@@ -28,7 +28,7 @@ export type ChallengeSettings = {
 };
 export type ChallengeInfo = Pick<ChallengeSettings, 'pointsName' | 'simulatorExample' | 'dataIssueInstructions' | 'streak' | 'rules' | 'minimums' | 'tieBreakers' | 'missions' | 'badges' | 'showTeams' | 'showDuels' | 'tvInterval' | 'tvLimit' | 'updateDays' | 'rankingMode' | 'enabledPages' | 'milestones'> & {
   metrics: Array<Pick<Metric, 'key' | 'label'>>;
-  projection: { dataDate: string; goalTotal: number; teams: TeamResult[]; missions: MissionResult[]; duels: DuelResult[]; news: NewsItem[]; milestones?:Array<GoalMilestone & {achieved:boolean}> } | null;
+  projection: { dataDate: string; goalTotal: number; teams: TeamResult[]; missions: MissionResult[]; duels: DuelResult[]; news: NewsItem[];newBadgeIds?:string[]; milestones?:Array<GoalMilestone & {achieved:boolean}> } | null;
 };
 export type Calculation = { positionChangeFromStart?:number; teamId?:string|null; teamName?:string; teamColor?:string; weekPoints: number; distance: number | null; streak: number; eligible: boolean; minimumsMissing: string[]; breakdown: Array<{ label: string; points: number }>; badgeIds: string[]; badgeAwards?:Array<{id:string;date:string;points:number}>;missionAwards?:Array<{id:string;date:string;points:number}> };
 export type MasterSheet = { sourceName: string; sourceHash: string; headers: string[]; rows: Array<Record<string, string | number>> };

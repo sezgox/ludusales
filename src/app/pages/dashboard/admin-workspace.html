@@ -783,7 +783,7 @@
                       }}<select [value]="mappings()[key] || key" (change)="mapColumn(key, $event)">
                         <option value="">Selecciona columna</option>
                         @for (h of sheet()?.headers; track h) {
-                          <option [value]="h">{{ h }}</option>
+                          <option [value]="h" [selected]="(mappings()[key] || key) === h">{{ h }}</option>
                         }
                       </select></label
                     >
@@ -878,7 +878,7 @@
                 </div>
                 <h3>Se anunciará en el portal</h3>
                 <ul>
-                  @for (n of preview()?.projection?.news; track $index) {
+                  @for (n of previewNews(); track $index) {
                     <li>{{ n.text }}</li>
                   }
                 </ul>

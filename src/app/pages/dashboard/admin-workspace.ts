@@ -210,6 +210,15 @@ export class AdminWorkspace {
   readonly warnings = signal<string[]>([]);
   readonly preview = signal<MasterPreview | null>(null);
   readonly publishedSettings = signal<ChallengeSettings | null>(null);
+  readonly previewNews = computed(() => {
+    const settings=this.publishedSettings();
+    const hidden=new Set(settings?.hiddenMetrics??[]);
+    return (this.preview()?.projection.news??[]).filter(item=>
+      !(item.metric&&hidden.has(item.metric)) &&
+      !(item.missionId&&settings?.missions.some(m=>m.id===item.missionId&&hidden.has(m.metric))) &&
+      !(item.badgeId&&settings?.badges.some(b=>b.id===item.badgeId&&hidden.has(b.metric))),
+    );
+  });
   readonly saveMapping = signal(true);
   readonly participant = signal({
     code: '',

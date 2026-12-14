@@ -76,6 +76,15 @@ describe('admin draft persistence', () => {
     });
     TestBed.overrideComponent(AdminWorkspace, { set: { template: '', imports: [] } });
   });
+  it('previews only news that the published privacy settings allow in the portal',()=>{
+    const workspace=TestBed.createComponent(AdminWorkspace).componentInstance;
+    workspace.publishedSettings.set({...document().settings,hiddenMetrics:['private_sales']});
+    workspace.preview.set({previewToken:'proof',entries:[],warnings:[],projection:{news:[
+      {text:'Récord privado',priority:6,metric:'private_sales'},
+      {text:'Récord público',priority:6,metric:'sales'},
+    ]}});
+    expect(workspace.previewNews().map(item=>item.text)).toEqual(['Récord público']);
+  });
   it('saves edits made while an earlier save is in flight before allowing navigation', async () => {
     const first = new Subject<{ revision: string }>();
     api.save.mockReturnValueOnce(first).mockReturnValueOnce(of({ revision: 'revision-2' }));

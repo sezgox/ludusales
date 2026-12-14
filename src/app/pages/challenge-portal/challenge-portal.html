@@ -149,7 +149,7 @@
           </div>
           <div class="challenge-grid">
             @for (badge of badges(); track badge.id) {
-              <button type="button" class="card badge-card" [class.locked]="!participantsWithBadge(badge).length" (click)="showBadge(badge, badgeDialog)">
+              <button type="button" class="card badge-card" [attr.aria-label]="badge.title + ': ' + participantsWithBadge(badge).length + ' participantes'" [class.locked]="!participantsWithBadge(badge).length" (click)="showBadge(badge, badgeDialog)">
                 <app-portal-preview [badge]="badge" />
                 <span>{{ participantsWithBadge(badge).length ? participantsWithBadge(badge).length + ' participantes' : 'Bloqueada' }}</span>
               </button>
