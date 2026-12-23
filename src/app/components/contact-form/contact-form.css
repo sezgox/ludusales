@@ -100,3 +100,30 @@ fieldset.f {
 }
 
 .success{grid-column:1/-1;color:var(--brand)} @media(max-width:620px){.lead-form{grid-template-columns:1fr}} :host-context([data-theme=dark]){--fg:#eaf3e4;--muted:#a8bfaa;--surface:#15301e;--line:rgba(255,255,255,.11);--brand:#7cc35a;--lime-soft:#1e3f25} :host-context([data-theme=dark]) .f input:not([type=checkbox]):not([type=radio]),:host-context([data-theme=dark]) .f select,:host-context([data-theme=dark]) .f textarea{background:#102418;color:var(--fg)}
+
+:host(.contact-form-host--login) {
+  --display: var(--login-display);
+  --body: var(--login-body);
+  --fg: var(--login-ink);
+  --muted: var(--login-muted);
+  --brand: #1f5128;
+  --red: var(--login-error);
+  --surface: #fff;
+  --line: #c6ccbf;
+  --lime-soft: #e3f1ce;
+}
+:host(.contact-form-host--login) .lead-form { padding: 0; border: 0; border-radius: 0; background: transparent; }
+:host(.contact-form-host--login) h2 { font-size: 20px; }
+:host(.contact-form-host--login) .f > label,
+:host(.contact-form-host--login) .f legend { color: var(--muted); font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+:host(.contact-form-host--login) .f input:not([type=checkbox]):not([type=radio]),
+:host(.contact-form-host--login) .f select,
+:host(.contact-form-host--login) .f textarea { border: 2px solid var(--fg); border-radius: 14px; background: var(--surface); color: var(--fg); }
+:host(.contact-form-host--login) .f input::placeholder,
+:host(.contact-form-host--login) .f textarea::placeholder { color: #66736b; }
+:host(.contact-form-host--login) .btn { min-height: 58px; border: 2px solid var(--fg); border-radius: 14px; background: var(--login-yellow); color: var(--fg); font: 700 18px var(--body); box-shadow: 5px 5px 0 var(--fg); transition: transform 120ms, box-shadow 120ms; }
+:host(.contact-form-host--login) .btn:hover:not(:disabled) { transform: translate(-2px, -2px); box-shadow: 7px 7px 0 var(--fg); }
+:host(.contact-form-host--login) .btn:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--fg); }
+:host(.contact-form-host--login) :focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
+@media (max-width: 620px), (min-width: 861px) and (max-width: 1100px) { :host(.contact-form-host--login) .lead-form { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { :host(.contact-form-host--login) * { transition: none !important; } }

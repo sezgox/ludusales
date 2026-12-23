@@ -1,52 +1,123 @@
-<div class="login-background" aria-hidden="true">
-    <div class="login-background-layer" [class.is-active]="mode() === 'access-code'">
-        <img src="assets/pages/login/loginbg.webp" alt="" />
-    </div>
-    <div class="login-background-layer" [class.is-active]="mode() === 'contact'">
-        <img src="assets/pages/login/logincontactbg.webp" alt="" />
-    </div>
-</div>
-
-<main class="app-page login-page">
-    <a routerLink="/" class="login-brand" aria-label="Volver al inicio">
-        <img src="assets/components/landing-header/ludu-logo.webp" width="40" height="40" alt="" />
-        <img ngSrc="assets/components/landing-header/ludus-sales-wordmark.png" width="724" height="128" alt="Ludus Sales" class="landing-header__wordmark" priority>
-
+<div class="login-page">
+  <aside class="login-side" aria-label="Ludus Sales">
+    <a class="login-back" routerLink="/">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+        <path
+          d="M10 3 5 8l5 5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+      Volver a la web
     </a>
 
-    <section class="app-card login-panel" aria-labelledby="login-title">
-        @if (mode() === 'access-code') {
-            <div class="stack login-copy">
-                <p class="eyebrow">Acceso de empresa</p>
-                <h1 id="login-title">Entra con tu código de acceso</h1>
-                <p>Introduce el código único asignado a tu empresa para acceder al panel.</p>
-            </div>
+    <div class="login-bars" aria-hidden="true">
+      <svg viewBox="0 0 760 560">
+        <g transform="translate(90 0) skewX(-21)">
+          <rect x="300" y="40" width="520" height="96" rx="12" fill="#9CC659" />
+          <rect x="262" y="152" width="520" height="96" rx="12" fill="#6BAE47" />
+          <rect x="224" y="264" width="520" height="96" rx="12" fill="#458F3A" />
+          <rect x="186" y="376" width="520" height="96" rx="12" fill="#278537" />
+          <rect x="148" y="488" width="300" height="18" rx="6" fill="#FFC72C" />
+        </g>
+      </svg>
+    </div>
 
-            <form class="stack login-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
-                <label class="login-label" for="access-code">Código de acceso</label>
-                <input id="access-code" class="form-input" type="text" formControlName="accessCode" autocomplete="one-time-code" placeholder="Ej. EMPRESA-2026" />
-                <button class="primary-button login-button" type="submit" [disabled]="status() === 'submitting'">
-                    {{ status() === 'submitting' ? 'Accediendo...' : 'Acceder' }}
-                </button>
-                @if (form.invalid && form.touched) {
-                    <p class="form-feedback" aria-live="polite">Introduce tu código de acceso.</p>
-                }
-                @if (status() === 'error') {
-                    <p class="form-feedback" aria-live="polite">El código no es válido o el servicio no está configurado.</p>
-                }
-            </form>
+    <div class="login-tagline">
+      <h2>Empieza tu <span class="login-mark">partida</span>.</h2>
+      <p>El portal de tu equipo comercial.</p>
+    </div>
+  </aside>
 
-            <button class="text-button login-secondary" type="button" (click)="showContactForm()">¿Aún no tienes cuenta de empresa?</button>
-        } @else {
-            <div class="stack login-copy">
-                <p class="eyebrow">Nueva empresa</p>
-                <h1 id="login-title">Solicita una cuenta para tu equipo</h1>
-                <p>Completa el formulario y te contactaremos para preparar el acceso.</p>
-            </div>
+  <main class="login-main">
+    <section
+      class="login-box"
+      [class.login-box--contact]="mode() === 'contact'"
+      aria-labelledby="login-title"
+    >
+      <img
+        class="login-logo"
+        ngSrc="assets/pages/landing/home/brand.png"
+        width="922"
+        height="205"
+        alt="Ludus Sales"
+        priority
+      />
 
-            <app-contact-form variant="light" submitLabel="Solicitar cuenta" />
+      @if (mode() === 'access-code') {
+        <div>
+          <p class="login-kicker">Área de clientes</p>
+          <h1 id="login-title" tabindex="-1">Entra en tu portal</h1>
+        </div>
 
-            <button class="text-button login-secondary" type="button" (click)="showAccessCodeForm()">Volver al acceso con código</button>
-        }
+        <form
+          class="login-form"
+          [formGroup]="form"
+          (ngSubmit)="submit()"
+          novalidate
+          [attr.aria-busy]="status() === 'submitting'"
+        >
+          <div class="login-field">
+            <label for="access-code">Código de empresa</label>
+            <input
+              id="access-code"
+              type="text"
+              formControlName="accessCode"
+              autocomplete="one-time-code"
+              autocapitalize="characters"
+              spellcheck="false"
+              placeholder="EMPRESA-2026"
+              required
+              aria-describedby="login-feedback"
+              [attr.aria-invalid]="(form.invalid && form.touched) || status() === 'error'"
+              (input)="clearError()"
+            />
+          </div>
+          <p class="login-feedback" id="login-feedback" aria-live="polite">
+            @if (form.invalid && form.touched) {
+              Escribe el código de tu empresa.
+            } @else if (status() === 'error') {
+              El código no es válido o el servicio no está disponible. Inténtalo de nuevo.
+            }
+          </p>
+          <button class="login-button" type="submit" [disabled]="status() === 'submitting'">
+            {{ status() === 'submitting' ? 'Entrando…' : 'Entrar' }}
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+              <path
+                d="M3 9h11M10 4l5 5-5 5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+        </form>
+
+        <p class="login-help">
+          ¿Aún no tienes código?
+          <button type="button" (click)="showContactForm()">Pídelo aquí</button>
+        </p>
+      } @else {
+        <div>
+          <p class="login-kicker">Nueva empresa</p>
+          <h1 id="login-title" tabindex="-1">Pide tu código</h1>
+          <p class="login-description">
+            Completa el formulario y te contactaremos para preparar el acceso de tu equipo.
+          </p>
+        </div>
+
+        <app-contact-form variant="login" submitLabel="Solicitar código" />
+
+        <p class="login-help">
+          ¿Ya tienes código?
+          <button type="button" (click)="showAccessCodeForm()">Volver al acceso</button>
+        </p>
+      }
     </section>
-</main>
+  </main>
+</div>

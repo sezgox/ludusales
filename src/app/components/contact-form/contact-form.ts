@@ -6,7 +6,7 @@ import { LandingLanguage } from '../../services/landing-language.service';
 import { ActivatedRoute } from '@angular/router';
 
 type ContactFormStatus = 'idle' | 'sending' | 'sent' | 'error';
-type ContactFormVariant = 'dark' | 'light';
+type ContactFormVariant = 'dark' | 'light' | 'login';
 
 @Component({
   selector: 'app-contact-form',
@@ -17,6 +17,7 @@ type ContactFormVariant = 'dark' | 'light';
   host: {
     '[class.contact-form-host--dark]': 'variant() === "dark"',
     '[class.contact-form-host--light]': 'variant() === "light"',
+    '[class.contact-form-host--login]': 'variant() === "login"',
   },
 })
 export class ContactForm {

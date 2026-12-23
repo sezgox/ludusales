@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+} from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ContactForm } from '@components/contact-form/contact-form';
@@ -20,6 +28,8 @@ export class Login {
   private readonly authService = inject(AuthService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly router = inject(Router);
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   readonly mode = signal<LoginMode>('access-code');
   readonly status = signal<LoginStatus>('idle');
@@ -30,14 +40,29 @@ export class Login {
   showContactForm(): void {
     this.mode.set('contact');
     this.status.set('idle');
+    this.focusTitle();
   }
 
   showAccessCodeForm(): void {
     this.mode.set('access-code');
     this.status.set('idle');
+    this.focusTitle();
+  }
+
+  clearError(): void {
+    if (this.status() === 'error') this.status.set('idle');
+  }
+
+  private focusTitle(): void {
+    afterNextRender(
+      () => this.element.nativeElement.querySelector<HTMLElement>('#login-title')?.focus(),
+      { injector: this.injector },
+    );
   }
 
   async submit(): Promise<void> {
+    if (this.status() === 'submitting') return;
+
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -46,7 +71,9 @@ export class Login {
     this.status.set('submitting');
 
     try {
-      const session = await firstValueFrom(this.authService.login(this.form.controls.accessCode.value));
+      const session = await firstValueFrom(
+        this.authService.login(this.form.controls.accessCode.value),
+      );
       await this.router.navigateByUrl(session.role === 'superuser' ? '/admin' : '/dashboard');
     } catch (error) {
       console.error('Unable to log in', error);
