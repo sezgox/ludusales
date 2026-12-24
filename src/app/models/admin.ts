@@ -1,6 +1,6 @@
 import type { ChallengeSettings, Badge, BadgeRule, Mission } from './challenge';
 import type { GamificationPayload, PrizePayload } from './gamification';
-export type AdminPrize = PrizePayload & { publicId: string; pictureKey: string | null };
+export type AdminPrize = PrizePayload & { publicId: string; pictureKey: string | null; active?: boolean };
 export type AdminDocument = {
   general: GamificationPayload;
   settings: ChallengeSettings;

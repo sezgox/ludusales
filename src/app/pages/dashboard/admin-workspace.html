@@ -4,18 +4,18 @@
     <a class="brand" routerLink="/admin/empresas"><svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#1E7A3C"/><path d="M7 20L13 8M12 20L18 8M17 20L22 10" stroke="#FFC72C" stroke-width="2.8" stroke-linecap="round"/></svg><span>Ludus <small>Sales</small></span></a><span class="admin-tag">Admin</span>
     <div class="ctx">
     <label
-      >Empresa<select [value]="companyId()" [disabled]="busy()" (change)="selectCompany($event)">
+      >Empresa<select [ngModel]="companyId()" [ngModelOptions]="{standalone:true}" [disabled]="busy()" (change)="selectCompany($event)">
         @for (c of companies(); track c.public_id) {
-          <option [value]="c.public_id" [selected]="c.public_id===companyId()">{{ c.name }}</option>
+          <option [value]="c.public_id" >{{ c.name }}</option>
         }
       </select></label
     >
     @if (companyId()) {
       <label
-        >Reto<select [value]="challengeId()" [disabled]="busy()" (change)="selectChallenge($event)">
+        >Reto<select [ngModel]="challengeId()" [ngModelOptions]="{standalone:true}" [disabled]="busy()" (change)="selectChallenge($event)">
           <option value="">Sin reto</option>
           @for (c of challenges(); track c.publicId) {
-            <option [value]="c.publicId" [selected]="c.publicId===challengeId()">{{ c.title }} · {{ statusLabel(c.status) }}</option>
+            <option [value]="c.publicId" >{{ c.title }} · {{ statusLabel(c.status) }}</option>
           }
           <option value="new">+ Nuevo reto</option>
         </select></label
@@ -38,12 +38,12 @@
     <div class="sync"><b>Última subida: {{ company()?.lastUpload?(company()!.lastUpload|date:'EEE d MMM'):'—' }}</b><span>Siguiente: {{ company()?.nextUpload?(company()!.nextUpload|date:'EEE d MMM'):'—' }}</span></div>
     <button class="logout" (click)="logout()">Cerrar sesión</button>
   </aside>
-  <main
+  <div class="admin-main"
     id="admin-content"
-    tabindex="-1"
-    [attr.role]="section === 'vista-previa' ? 'presentation' : null"
+    [attr.tabindex]="section === 'vista-previa' ? null : -1"
+    [attr.role]="section === 'vista-previa' ? null : 'main'"
   >
-    @if(section!=='empresas'){<header class="topbar">
+    @if(section!=='empresas'){<div class="topbar">
       <div>
         <a routerLink="/admin/empresas">Empresas</a> <span aria-hidden="true">›</span>
         {{ company()?.name }}
@@ -55,7 +55,7 @@
       @if (challengeId()) {
         <a class="button" [routerLink]="section==='vista-previa'?'/admin/reto':'/admin/vista-previa'" [queryParams]="query()">{{ section==='vista-previa'?'Volver a panel':'Ver portal' }}</a>
       }
-    </header>}
+    </div>}
     <div class="heading">
       <div>
         <p class="kicker">Admin Ludus Sales</p>
@@ -68,13 +68,14 @@
           }}
         </p>
       </div>
+      @if(document() && section!=='empresas' && section!=='vista-previa'){<div class="key-stat"><strong>{{ sectionStat().value }}</strong><span>{{ sectionStat().label }}</span></div>}
       @if (section === 'empresas') {
         <button class="button primary" (click)="showNewCompany.set(true)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nueva empresa</button>
-      } @else if (document()) {
+      } @else if (document() && section!=='datos' && section!=='vista-previa') {
         <div class="actions">
           <span class="muted" role="status">{{ saveStatus() }}</span
           ><button class="button primary" [disabled]="busy()" (click)="publish()">
-            Guardar y publicar cambios
+            Guardar y publicar configuración
           </button>
         </div>
       }
@@ -90,7 +91,7 @@
     @if (loading()) {
       <p class="card" role="status">Cargando el espacio de administración…</p>
     } @else if (section === 'empresas') {
-      <div class="kpis"><article class="card"><strong>{{ companies().length }}</strong><span>empresas</span></article><article class="card"><strong>{{ activeCompanyCount() }}</strong><span>retos activos</span></article><article class="card"><strong>{{ participantCount() }}</strong><span>participantes</span></article><article class="card"><strong>{{ company()?.nextUpload?(company()!.nextUpload|date:'EEE d'):'—' }}</strong><span>próxima subida · {{ company()?.name }}</span></article></div>
+      <div class="kpis"><article class="card"><strong>{{ companies().length }}</strong><span>empresas</span></article><article class="card"><strong>{{ activeCompanyCount() }}</strong><span>retos activos</span></article><article class="card"><strong>{{ participantCount() }}</strong><span>participantes</span></article><article class="card yellow"><strong>{{ company()?.nextUpload?(company()!.nextUpload|date:'EEE d'):'—' }}</strong><span>próxima subida · {{ company()?.name }}</span></article></div>
       <div class="table-wrap card">
         <table>
           <caption class="sr-only">
@@ -115,7 +116,7 @@
                 </th>
                 <td>{{ c.challengeTitle ?? '—' }}</td>
                 <td>
-                  <span class="status">{{ statusLabel(c.challengeStatus) }}</span>
+                  <span [class]="'status status-'+c.challengeStatus">{{ statusLabel(c.challengeStatus) }}</span>
                 </td>
                 <td>{{ c.people }}</td>
                 <td>{{ c.lastUpload ? (c.lastUpload | date: 'd MMM, HH:mm') : '—' }}</td>
@@ -180,20 +181,20 @@
           </button>
         }
       </section>
-    } @else if (document(); as doc) {
+    } @else if (viewDocument(); as doc) {
       @switch (section) {
         @case ('reto') {
           <div class="wizard">
             <nav class="steps" aria-label="Pasos de configuración">
               @for (label of steps; track label; let i = $index) {
                 <button [attr.aria-current]="step() === i ? 'step' : null" (click)="step.set(i)">
-                  <b>{{ i + 1 }}</b
+                  <b [class.complete]="stepComplete(i)">{{ stepComplete(i)?'✓':i + 1 }}</b
                   >{{ label }}
                 </button>
               }
             </nav>
             <div class="wizard-main">
-              <h2>{{ step() + 1 }}. {{ steps[step()] }}</h2>
+              <div class="section-heading"><h2>{{ step() + 1 }}. {{ steps[step()] }}</h2><button class="button" [disabled]="busy()" (click)="duplicateChallenge()">Duplicar reto</button></div>
               @switch (step()) {
                 @case (0) {
                   <section class="card fields">
@@ -202,11 +203,7 @@
                         [value]="doc.general.title"
                         maxlength="160"
                         (input)="setGeneral('title', $event)" /></label
-                    ><label class="full"
-                      >Descripción<textarea
-                        [value]="doc.general.description"
-                        (input)="setGeneral('description', $event)"
-                      ></textarea></label
+                    ><div class="full"><span>Descripción</span><app-rich-text-editor [ngModel]="doc.general.description" [ngModelOptions]="{standalone:true}" (ngModelChange)="setDescription($event)" /></div>
                     ><label
                       >Empieza<input
                         type="date"
@@ -248,23 +245,28 @@
                 }
                 @case (1) {
                   <section class="card stack">
-                    <label class="drop"
-                      >Cambiar portada<input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        (change)="uploadImage($event, 'cover')"
-                    /></label>
+                    
                     <p class="muted">
                       Recomendado 1600 × 500 px. El móvil usa recorte central 16:8.
                     </p>
                     @if (doc.coverKey) {
                       <div class="cover">
-                        <img [src]="media(doc.coverKey)" alt="Portada en escritorio" />
+                        <img [src]="media(doc.coverKey)" alt="Portada en escritorio" /><label class="drop" fileDrop
+                      >Cambiar portada<input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        (change)="uploadImage($event, 'cover')"
+                    /></label>
                       </div>
                       <div class="cover mobile-cover">
                         <img [src]="media(doc.coverKey)" alt="Recorte de portada en móvil" />
                       </div>
-                    }
+                    } @else {<label class="drop" fileDrop
+                      >Cambiar portada<input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        (change)="uploadImage($event, 'cover')"
+                    /></label>}
                   </section>
                 }
                 @case (2) {
@@ -275,17 +277,17 @@
                         [attr.aria-pressed]="doc.settings.rankingMode === 'individual'"
                         (click)="setMode('individual')"
                       >
-                        <b>Individual</b><span>Cada comercial compite por su cuenta.</span></button
+                        <svg lucideIcon="award" [size]="24" aria-hidden="true"></svg><b>Individual</b><span>Cada comercial compite por su cuenta.</span></button
                       ><button
                         [attr.aria-pressed]="doc.settings.rankingMode === 'teams'"
                         (click)="setMode('teams')"
                       >
-                        <b>Por equipos</b><span>Media de puntos por persona.</span></button
+                        <svg lucideIcon="users" [size]="24" aria-hidden="true"></svg><b>Por equipos</b><span>Media de puntos por persona.</span></button
                       ><button
                         [attr.aria-pressed]="doc.settings.rankingMode === 'both'"
                         (click)="setMode('both')"
                       >
-                        <b>Ambos</b><span>Individual y equipos.</span>
+                        <svg lucideIcon="trophy" [size]="24" aria-hidden="true"></svg><b>Ambos</b><span>Individual y equipos.</span>
                       </button>
                     </div>
                     @if (doc.settings.rankingMode !== 'individual') {
@@ -294,12 +296,12 @@
                         reto.
                       </p>
                     }
-                    <h3>Páginas del portal</h3>
+                    <h3>Pestañas que verá la empresa</h3><p class="muted">Inicio y Ranking siempre disponibles según el tipo de reto.</p>
                     <div class="fields">
                       @for (page of pages; track page[0]) {
                         <label class="check"
                           ><input
-                            type="checkbox"
+                            type="checkbox" role="switch"
                             [checked]="doc.settings.enabledPages?.includes(page[0])"
                             (change)="togglePage(page[0], checked($event))"
                           />{{ page[1] }}</label
@@ -308,7 +310,7 @@
                     </div>
                     <label class="check"
                       ><input
-                        type="checkbox"
+                        type="checkbox" role="switch"
                         [checked]="doc.general.tvEnabled"
                         (change)="setGeneral('tvEnabled', $event)"
                       />Modo TV</label
@@ -330,7 +332,7 @@
                           (input)="setGeneral('goalUnit', $event)" /></label
                       ><label
                         >Se calcula con<select
-                          [value]="doc.settings.goalMetric ?? ''"
+                          [ngModel]="doc.settings.goalMetric ?? ''" [ngModelOptions]="{standalone:true}"
                           (change)="setSetting('goalMetric', value($event) || null)"
                         >
                           <option value="">Total de puntos</option>
@@ -386,7 +388,7 @@
                             (input)="edit('metrics', i, 'label', $event)" /></label
                         ><label
                           >Acumulación<select
-                            [value]="m.kind"
+                            [ngModel]="m.kind" [ngModelOptions]="{standalone:true}"
                             (change)="edit('metrics', i, 'kind', $event)"
                           >
                             <option value="sum">Suma</option>
@@ -395,7 +397,7 @@
                           </select></label
                         ><label class="check"
                           ><input
-                            type="checkbox"
+                            type="checkbox" role="switch"
                             [checked]="m.integer"
                             (change)="edit('metrics', i, 'integer', $event)"
                           />Enteros</label
@@ -413,7 +415,7 @@
                       <div class="fields row">
                         <label
                           >Columna<select
-                            [value]="r.metric"
+                            [ngModel]="r.metric" [ngModelOptions]="{standalone:true}"
                             (change)="edit('rules', i, 'metric', $event)"
                           >
                             <option value="">Selecciona</option>
@@ -471,7 +473,7 @@
                       <div class="fields row">
                         <label
                           >Métrica<select
-                            [value]="m.metric"
+                            [ngModel]="m.metric" [ngModelOptions]="{standalone:true}"
                             (change)="edit('minimums', i, 'metric', $event)"
                           >
                             <option value="">Selecciona</option>
@@ -481,7 +483,7 @@
                           </select></label
                         ><label
                           >Operador<select
-                            [value]="m.operator"
+                            [ngModel]="m.operator" [ngModelOptions]="{standalone:true}"
                             (change)="edit('minimums', i, 'operator', $event)"
                           >
                             <option value=">=">≥</option>
@@ -549,7 +551,7 @@
                     </button>
                   } @else {
                     <button class="button primary" [disabled]="busy()" (click)="publish()">
-                      Guardar y publicar cambios
+                      Guardar y publicar configuración
                     </button>
                   }
                 </div>
@@ -565,7 +567,7 @@
           <section class="card stack">
             <div class="section-heading">
               <h2>Zonas o equipos</h2>
-              <label class="button"
+              <label class="button file-picker" fileDrop
                 >Importar participantes<input
                   type="file"
                   accept=".xlsx"
@@ -575,7 +577,7 @@
             <div class="actions">
               @for (t of teams(); track t.id) {
                 <button class="button" (click)="team.set(t)">
-                  <span class="team-emblem" [style.background]="t.color">@if(t.imageKey){<img [ngSrc]="media(t.imageKey!)" width="48" height="54" alt="">}@else{ {{ t.name.slice(0,2).toUpperCase() }} }</span><strong>{{ t.name }}</strong>
+                  <span class="team-emblem" [style.background]="t.color">@if(t.imageKey){<img [ngSrc]="media(t.imageKey!)" width="48" height="54" alt="">}@else{ {{ t.name.slice(0,2).toUpperCase() }} }</span><strong>{{ t.name }}</strong><small>{{ teamCount(t.id) }} personas</small>
                 </button>
               }
             </div>
@@ -591,17 +593,17 @@
                   type="color"
                   [value]="team().color"
                   (input)="setTeam('color', $event)" /></label
-              ><label>Escudo del equipo<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" (change)="teamImage($event)"></label><button class="button primary" [disabled]="busy()">
+              ><label class="file-picker" fileDrop>Escudo del equipo<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" (change)="teamImage($event)"></label><button class="button primary" [disabled]="busy()">
                 {{ team().id ? 'Guardar equipo' : 'Crear equipo' }}
               </button>
             </form>
           </section>
           <section class="card stack">
-            <h2>Participantes</h2>
+            <div class="section-heading"><h2>Participantes</h2><button class="button primary" (click)="showParticipant.set(true)">Añadir persona</button></div>
             <p class="muted">
               Las bajas conservan su historial. El rol describe su función comercial.
             </p>
-            <form class="fields" (submit)="$event.preventDefault(); saveParticipant()">
+            @if(showParticipant()){<form class="fields" (submit)="$event.preventDefault(); saveParticipant()">
               <label
                 >Código<input
                   required
@@ -616,7 +618,7 @@
                   (input)="setParticipant('fullName', $event)" /></label
               ><label
                 >Equipo<select
-                  [value]="participant().teamId"
+                  [ngModel]="participant().teamId" [ngModelOptions]="{standalone:true}"
                   (change)="setParticipant('teamId', $event)"
                 >
                   <option value="">Sin equipo</option>
@@ -630,12 +632,12 @@
                   (input)="setParticipant('role', $event)" /></label
               ><label class="check"
                 ><input
-                  type="checkbox"
+                  type="checkbox" role="switch"
                   [checked]="participant().active"
                   (change)="setParticipant('active', $event)"
                 />Activo</label
-              ><button class="button primary" [disabled]="busy()">Guardar participante</button>
-            </form>
+              ><button class="button primary" [disabled]="busy()">Guardar participante</button><button type="button" class="button" (click)="showParticipant.set(false)">Cancelar</button>
+            </form>}
             <div class="table-wrap">
               <table>
                 <thead>
@@ -651,11 +653,11 @@
                 <tbody>
                   @for (m of members(); track m.code) {
                     <tr>
-                      <th scope="row">{{ m.fullName }}</th>
+                      <th scope="row"><span class="person"><app-person-avatar [name]="m.fullName"/>{{ m.fullName }}</span></th>
                       <td>{{ m.code }}</td>
-                      <td>{{ m.zone || 'Sin equipo' }}</td>
+                      <td><select [ngModel]="m.teamId??''" [ngModelOptions]="{standalone:true}" [attr.aria-label]="'Equipo de '+m.fullName" (change)="updateMember(m,'teamId',$event)"><option value="">Sin equipo</option>@for(team of teams();track team.id){<option [value]="team.id">{{ team.name }}</option>}</select></td>
                       <td>{{ m.role || 'Comercial' }}</td>
-                      <td>{{ m.active ? 'Activo' : 'Inactivo' }}</td>
+                      <td><input type="checkbox" role="switch" [checked]="m.active" [attr.aria-label]="'Activo: '+m.fullName" (change)="updateMember(m,'active',$event)"></td>
                       <td><button class="button" (click)="editParticipant(m)">Editar</button></td>
                     </tr>
                   } @empty {
@@ -676,12 +678,10 @@
               ><button class="button primary" (click)="add('badges')">+ Nueva insignia</button>
             </div>
           </div>
-          <div class="cards">
+          <div class="rarity-legend">@for(r of rarities;track r){<span [class]="r">{{ rarityLabels[r] }} · +{{ rarityPoints[r] }} pts</span>}</div><div class="cards badge-grid">
             @for (b of doc.settings.badges; track b.id; let i = $index) {
-              <button class="card tile" (click)="editing.set({ kind: 'badges', index: i })">
-                <app-portal-preview [badge]="b" /><span>{{
-                  b.active ? 'Activa' : 'Desactivada'
-                }}</span>
+              <button class="card tile" [class.inactive]="!b.active" (click)="openEditor('badges',i)">
+                <app-portal-preview [badge]="b" /><span>Editar {{ b.title }} · {{ b.active ? 'Activa' : 'Desactivada' }}</span>
               </button>
             } @empty {
               <p class="card">Carga el pack estándar o crea una insignia.</p>
@@ -693,14 +693,6 @@
             <p>Calendario de misiones · cuatro formas de ganar</p>
             <button class="button primary" (click)="add('missions')">+ Nueva misión</button>
           </div>
-          <section class="card stack">
-            <h2>Empezar desde una plantilla</h2>
-            <div class="actions">
-              @for (t of templates(); track $index; let i = $index) {
-                <button class="button" (click)="addTemplate(i)">{{ t.title }}</button>
-              }
-            </div>
-          </section>
           @for (week of missionCalendar(); track week.start) {
             <section class="stack">
               <h2>Semana del {{ week.start | date: 'd MMM' }}</h2>
@@ -708,7 +700,7 @@
                 @for (item of week.missions; track item.mission.id) {
                   <button
                     class="tile card"
-                    (click)="editing.set({ kind: 'missions', index: item.index })"
+                    (click)="openEditor('missions',item.index)"
                   >
                     <app-portal-preview [mission]="item.mission" />
                   </button>
@@ -719,17 +711,18 @@
             <p class="card">Todavía no hay misiones.</p>
           }
         }
-        @case ('premios') {
+        @case ('premios') {<section class="card"><h2>Cierre del reto</h2><p>Al finalizar, revisa los resultados y confirma los ganadores de cada premio. Los criterios de elegibilidad y desempate se conservan.</p></section>
           <div class="section-heading">
             <p>Posición, hito, zona, especial o sorteo</p>
             <button class="button primary" (click)="addPrize()">+ Nuevo premio</button>
           </div>
           <div class="cards">
             @for (p of doc.prizes; track p.publicId; let i = $index) {
-              <div class="card stack">
-                <button class="tile" (click)="editing.set({ kind: 'prizes', index: i })">
-                  <app-portal-preview [document]="doc" kind="prizes" [index]="i" />
+              <div class="prize-admin-card stack">
+                <button class="tile" (click)="openEditor('prizes',i)">
+                  <app-portal-preview [document]="doc" kind="prizes" [index]="i" /><span>✎ Editar premio</span>
                 </button>
+                @if(p.kind!=='position'){<label class="check"><input type="checkbox" role="switch" [checked]="p.active!==false" (change)="editPrize(i,'active',$event)">Premio activo</label>}
                 @if (challenge()?.status === 'closed'||challenge()?.status === 'inactive') {
                   <button class="button" [disabled]="busy()" (click)="confirmPrize(p.publicId)">
                     Confirmar ganadores
@@ -749,7 +742,7 @@
                 [attr.aria-current]="i === uploadStep() ? 'step' : null"
                 (click)="uploadStep.set(i)"
               >
-                {{ i + 1 }}. {{ label }}
+                <b [class.complete]="i < uploadStep()">{{ i < uploadStep()?'✓':i+1 }}</b> {{ label }}
               </button>
             }
           </nav>
@@ -757,12 +750,8 @@
             @case (0) {
               <section class="card stack">
                 <h2>¿Qué trae el archivo?</h2>
-                <label
-                  >Modo<select [value]="mode()" (change)="setImportMode($event)">
-                    <option value="accumulated">Acumulado del reto</option>
-                    <option value="period">Solo desde la última subida</option>
-                  </select></label
-                ><label class="drop"
+                <div class="seg" role="group" aria-label="Modo de datos"><button class="button" [attr.aria-pressed]="mode()==='accumulated'" (click)="mode.set('accumulated');invalidate()">Acumulado del reto</button><button class="button" [attr.aria-pressed]="mode()==='period'" (click)="mode.set('period');invalidate()">Desde la última subida</button></div>
+                <label class="drop" fileDrop
                   >Selecciona el Excel del cliente<input
                     type="file"
                     accept=".xlsx"
@@ -780,10 +769,10 @@
                   @for (key of importKeys(); track key) {
                     <label
                       >{{ key
-                      }}<select [value]="mappings()[key] || key" (change)="mapColumn(key, $event)">
+                      }}<select [ngModel]="mappings()[key] || key" [ngModelOptions]="{standalone:true}" (change)="mapColumn(key, $event)">
                         <option value="">Selecciona columna</option>
                         @for (h of sheet()?.headers; track h) {
-                          <option [value]="h" [selected]="(mappings()[key] || key) === h">{{ h }}</option>
+                          <option [value]="h" >{{ h }}</option>
                         }
                       </select></label
                     >
@@ -792,13 +781,13 @@
                 <p class="muted">Las columnas sin asignar a ningún campo se ignoran.</p>
                 <label class="check"
                   ><input
-                    type="checkbox"
+                    type="checkbox" role="switch"
                     [checked]="saveMapping()"
                     (change)="saveMapping.set(checked($event))"
                   />Guardar mapeo para esta empresa</label
                 ><label class="check"
                   ><input
-                    type="checkbox"
+                    type="checkbox" role="switch"
                     [checked]="allowDecreases()"
                     (change)="allowDecreases.set(checked($event)); invalidate()"
                   />Confirmar correcciones a la baja</label
@@ -911,7 +900,7 @@
                 <thead>
                   <tr>
                     <th>Fecha</th>
-                    <th>Archivo</th>
+                    <th>Archivo</th><th>Filas</th>
                     <th>Estado</th>
                     <th>Acciones</th>
                   </tr>
@@ -920,7 +909,7 @@
                   @for (p of history(); track p.publicId; let i = $index) {
                     <tr>
                       <td>{{ p.publishedAt | date: 'd MMM yyyy, HH:mm' }}</td>
-                      <th scope="row">{{ p.sourceName || 'Publicación' }}</th>
+                      <th scope="row">{{ p.sourceName || 'Publicación' }}</th><td>{{ p.rowCount??'—' }}</td>
                       <td>{{ p.status === 'reverted' ? 'Revertida' : 'Publicada' }}</td>
                       <td>
                         <div class="actions">
@@ -952,12 +941,12 @@
               <p class="muted">
                 El código actual no se puede recuperar. Genera uno nuevo cuando sea necesario.
               </p>
-              <label>Dirección del portal<input readonly [value]="portalUrl" /></label
+              <label>Dirección del portal<input readonly [value]="portalUrl" /></label><button class="button" (click)="copy(portalUrl)">Copiar dirección</button
               ><button class="button" [disabled]="busy()" (click)="regenerate()">
                 Generar código nuevo
               </button>
               @if (accessCode()) {
-                <label class="secret">Nuevo código<input readonly [value]="accessCode()" /></label>
+                <label class="secret">Nuevo código<input readonly [value]="accessCode()" /></label><button class="button" (click)="copy(accessCode())">Copiar código</button>
               }
             </section>
             <section class="card stack">
@@ -987,7 +976,7 @@
                 Generar enlace TV
               </button>
               @if (tvLink()) {
-                <label>Enlace TV<input readonly [value]="tvLink()" /></label>
+                <label>Enlace TV<input readonly [value]="tvLink()" /></label><button class="button" (click)="copy(tvLink())">Copiar enlace TV</button>
               }
               <button class="button danger" [disabled]="busy()" (click)="tv('revoke')">
                 Revocar enlace
@@ -998,7 +987,7 @@
               @for (metric of doc.settings.metrics; track metric.key) {
                 <label class="check"
                   ><input
-                    type="checkbox"
+                    type="checkbox" role="switch"
                     [checked]="!doc.settings.hiddenMetrics.includes(metric.key)"
                     (change)="setHidden(metric.key, $event)"
                   />Mostrar {{ metric.label }}</label
@@ -1006,7 +995,7 @@
               }
               <label class="check"
                 ><input
-                  type="checkbox"
+                  type="checkbox" role="switch"
                   [checked]="doc.settings.showPhotos"
                   (change)="setSetting('showPhotos', checked($event))"
                 />Mostrar fotos</label
@@ -1020,7 +1009,7 @@
             </section>
             <section class="card stack">
               <h2>Estado del reto</h2>
-              <p>{{ challenge()?.status }}</p>
+              <p>{{ statusLabel(challenge()?.status) }}</p>
               <button class="button" [disabled]="busy()" (click)="lifecycle()">
                 {{ challenge()?.status === 'active' ? 'Cerrar reto' : 'Activar reto' }}</button
               ><button class="button danger" [disabled]="busy()" (click)="deleteCompany()">
@@ -1045,7 +1034,7 @@
         }
         @case ('vista-previa') {
           <div class="preview-full">
-            <header class="preview-toolbar"><p>Vista previa del borrador · resultados de la última publicación</p><a class="button primary" routerLink="/admin/reto" [queryParams]="query()">Volver a panel</a></header>
+            <div class="preview-toolbar" role="region" aria-label="Controles de vista previa"><p>Vista previa · última publicación</p><a class="button primary" routerLink="/admin/reto" [queryParams]="query()">Volver a panel</a></div>
             <app-challenge-portal
               [previewCompany]="previewCompany()"
               [previewChallenge]="portalDraft()"
@@ -1060,23 +1049,23 @@
             class="drawer"
             aria-modal="true"
             aria-labelledby="editor-title"
-            (cancel)="editing.set(null)"
+            (cancel)="$event.preventDefault();cancelEditor()"
           >
             <div class="editor stack">
               <div class="section-heading">
                 <h2 id="editor-title">
                   {{
                     editor.kind === 'badges'
-                      ? 'Editar insignia'
+                      ? (editorNew()?'Nueva insignia':'Editar insignia')
                       : editor.kind === 'missions'
-                        ? 'Editar misión'
-                        : 'Editar premio'
+                        ? (editorNew()?'Nueva misión':'Editar misión')
+                        : (editorNew()?'Nuevo premio':'Editar premio')
                   }}
                 </h2>
                 <button
                   class="button"
                   autofocus
-                  (click)="editing.set(null)"
+                  (click)="cancelEditor()"
                   aria-label="Cerrar editor"
                 >
                   ✕
@@ -1084,7 +1073,7 @@
               </div>
               @if (editor.kind === 'badges') {
                 @let b = doc.settings.badges[editor.index];
-                ><label
+                <label
                   >Nombre<input
                     [value]="b.title"
                     (input)="edit('badges', editor.index, 'title', $event)" /></label
@@ -1095,31 +1084,15 @@
                   ></textarea>
                 </label>
                 <div class="fields">
+                  <fieldset class="full"><legend>Rareza</legend><div class="rarity-choices">@for(r of rarities;track r){<button class="button" [class]="'button '+r" [attr.aria-pressed]="b.rarity===r" (click)="setEditorValue('badges',editor.index,'rarity',r)">{{ rarityLabels[r] }}<strong>+{{ rarityPoints[r] }} pts</strong></button>}</div></fieldset>
                   <label
-                    >Rareza<select
-                      [value]="b.rarity"
-                      (change)="edit('badges', editor.index, 'rarity', $event)"
-                    >
-                      @for (r of rarities; track r) {
-                        <option [value]="r">{{ rarityLabels[r] }}</option>
-                      }
-                    </select></label
-                  ><label
                     >Puntos<input
                       type="number"
                       min="0"
                       [value]="b.points"
                       (input)="edit('badges', editor.index, 'points', $event, true)" /></label
-                  ><label
-                    >Icono<select
-                      [value]="b.icon ?? 'award'"
-                      (change)="edit('badges', editor.index, 'icon', $event)"
-                    >
-                      @for (icon of icons; track icon) {
-                        <option [value]="icon">{{ icon }}</option>
-                      }
-                    </select></label
-                  ><label
+                  ><fieldset class="full"><legend>Icono</legend><div class="icon-grid">@for(icon of icons;track icon){<button class="button" [attr.aria-pressed]="b.icon===icon" [attr.aria-label]="'Icono '+icon" (click)="setEditorValue('badges',editor.index,'icon',icon)"><svg [lucideIcon]="icon" [size]="26" aria-hidden="true"></svg></button>}</div></fieldset>
+                  <label class="file-picker" fileDrop
                     >Imagen propia<input
                       type="file"
                       accept="image/png,image/webp,image/jpeg,image/svg+xml"
@@ -1128,7 +1101,7 @@
                 </div>
                 <label
                   >Regla de concesión<select
-                    [value]="b.rule"
+                    [ngModel]="b.rule" [ngModelOptions]="{standalone:true}"
                     (change)="edit('badges', editor.index, 'rule', $event)"
                   >
                     @for (r of badgeConditions; track r.key) {
@@ -1137,63 +1110,62 @@
                   </select></label
                 >
                 <div class="fields">
-                  <label
+                  @if(['metric','leader','record'].includes(b.rule)){<label
                     >Métrica<select
-                      [value]="b.metric"
+                      [ngModel]="b.metric" [ngModelOptions]="{standalone:true}"
                       (change)="edit('badges', editor.index, 'metric', $event)"
                     >
                       <option value="">Sin métrica</option>
                       @for (m of doc.settings.metrics; track m.key) {
                         <option [value]="m.key">{{ m.label }}</option>
                       }
-                    </select></label
-                  ><label
+                    </select></label>}
+                  @if(!['leader','record','first1','minimums','zone','manual','weekly'].includes(b.rule)){<label
                     >Umbral / puesto / número<input
                       type="number"
                       min="0"
                       step="any"
                       [value]="b.threshold"
-                      (input)="edit('badges', editor.index, 'threshold', $event, true)" /></label
-                  ><label
+                      (input)="edit('badges', editor.index, 'threshold', $event, true)" /></label>}
+                  @if(b.rule==='hold'){<label
                     >Actualizaciones consecutivas<input
                       type="number"
                       min="1"
                       [value]="b.consecutive ?? 3"
-                      (input)="edit('badges', editor.index, 'consecutive', $event, true)" /></label
-                  ><label
+                      (input)="edit('badges', editor.index, 'consecutive', $event, true)" /></label>}
+                  @if(b.rule==='climb'){<label
                     >Ámbito<select
-                      [value]="b.scope ?? 'update'"
+                      [ngModel]="b.scope ?? 'update'" [ngModelOptions]="{standalone:true}"
                       (change)="edit('badges', editor.index, 'scope', $event)"
                     >
                       <option value="update">Una actualización</option>
                       <option value="challenge">Todo el reto</option>
-                    </select></label
-                  >
+                    </select></label>}
                 </div>
                 <label class="check"
                   ><input
-                    type="checkbox"
+                    type="checkbox" role="switch"
                     [checked]="b.active"
                     (change)="edit('badges', editor.index, 'active', $event)"
                   />Activa en este reto</label
                 >
-                <p class="muted">Si se desactiva, quien ya la tiene la conserva.</p><button class="button danger" (click)="remove('badges',editor.index);editing.set(null)">Eliminar insignia definitivamente</button>
+                <p class="muted">Si se desactiva, quien ya la tiene la conserva.</p>@if(!editorNew()){<button class="button danger" (click)="deleteEditor()">Eliminar insignia definitivamente</button>}
                 @if (b.rule === 'manual') {
                   <label
-                    >Conceder en próxima publicación<select #manualCode>
+                    >Asignar a (insignia publicada)<select #manualCode (change)="manualParticipant.set(value($event))">
                       <option value="">Selecciona participante</option>
                       @for (m of members(); track m.code) {
                         <option [value]="m.code">{{ m.fullName }}</option>
                       }
                     </select></label
-                  ><button class="button" (click)="manual(b.id, manualCode.value)">
-                    Conceder insignia publicada
+                  ><button class="button" [disabled]="editorNew() || busy() || !manualParticipant()" (click)="manual(b.id, manualCode.value)">
+                    {{ editorNew()?'Guarda y publica para asignar':'Conceder insignia publicada' }}
                   </button>
                 }
               }
               @if (editor.kind === 'missions') {
                 @let m = doc.settings.missions[editor.index];
-                ><label
+                <label
                   >Título<input
                     [value]="m.title"
                     (input)="edit('missions', editor.index, 'title', $event)" /></label
@@ -1202,32 +1174,13 @@
                     [value]="m.description"
                     (input)="edit('missions', editor.index, 'description', $event)"
                   ></textarea></label
-                ><label
-                  >Quién gana<select
-                    [value]="m.kind === 'first' || m.kind === 'most' ? 'solo' : m.kind"
-                    (change)="setMissionKind(editor.index, $event)"
-                  >
-                    <option value="solo">Ganador único</option>
-                    <option value="all">Para todos</option>
-                    <option value="collective">Entre todos</option>
-                    <option value="zones">Por zonas</option>
-                  </select></label
-                >
-                @if (m.kind === 'first' || m.kind === 'most') {
-                  <label
-                    >Gana<select
-                      [value]="m.kind"
-                      (change)="edit('missions', editor.index, 'kind', $event)"
-                    >
-                      <option value="first">El primero en llegar</option>
-                      <option value="most">Quien más consiga</option>
-                    </select></label
-                  >
-                }
+                ><fieldset><legend>¿Quién gana?</legend><div class="choices mission-choices">@for(kind of ['solo','all','collective','zones'];track kind){<button [attr.aria-pressed]="(m.kind==='first'||m.kind==='most'?'solo':m.kind)===kind" (click)="setMissionChoice(editor.index,kind)"><svg [lucideIcon]="kind==='solo'?'crown':kind==='all'?'target':kind==='collective'?'users':'swords'" [size]="24" aria-hidden="true"></svg><b>{{ kind==='solo'?'Ganador único':kind==='all'?'Para todos':kind==='collective'?'Entre todos':'Por zonas' }}</b><span>{{ kind==='solo'?'Una persona recibe el premio.':kind==='all'?'Cada persona que alcance el objetivo.':kind==='collective'?'Sumáis juntos para conseguirlo.':'Compiten las zonas o equipos.' }}</span></button>}</div></fieldset>
+                @if(m.kind==='first'||m.kind==='most'){<fieldset><legend>Gana…</legend><div class="seg"><button class="button" [attr.aria-pressed]="m.kind==='first'" (click)="setEditorValue('missions',editor.index,'kind','first')">El primero en llegar</button><button class="button" [attr.aria-pressed]="m.kind==='most'" (click)="setEditorValue('missions',editor.index,'kind','most')">Quien más consiga</button></div></fieldset>}
+                @if(editorNew()){<details><summary>Empezar desde una plantilla</summary><div class="actions">@for(t of templates();track $index){<button class="button" (click)="useTemplate($index)">{{ t.title }}</button>}</div></details>}
                 <div class="fields">
                   <label
                     >Se mide con<select
-                      [value]="m.metric"
+                      [ngModel]="m.metric" [ngModelOptions]="{standalone:true}"
                       (change)="edit('missions', editor.index, 'metric', $event)"
                     >
                       <option value="puntos">Puntos</option>
@@ -1262,20 +1215,15 @@
                 </div>
                 <label class="check"
                   ><input
-                    type="checkbox"
+                    type="checkbox" role="switch"
                     [checked]="m.featured"
                     (change)="edit('missions', editor.index, 'featured', $event)"
                   />Destacar en Inicio</label
-                ><button
-                  class="button danger"
-                  (click)="remove('missions', editor.index); editing.set(null)"
-                >
-                  Eliminar misión
-                </button>
+                >@if(!editorNew()){<button class="button danger" (click)="deleteEditor()">Eliminar misión</button>}
               }
               @if (editor.kind === 'prizes') {
                 @let p = doc.prizes[editor.index];
-                ><label
+                <label
                   >Nombre<input
                     [value]="p.name"
                     (input)="editPrize(editor.index, 'name', $event)" /></label
@@ -1286,7 +1234,7 @@
                   ></textarea></label
                 ><label
                   >Tipo<select
-                    [value]="p.kind ?? 'position'"
+                    [ngModel]="p.kind ?? 'position'" [ngModelOptions]="{standalone:true}"
                     (change)="editPrize(editor.index, 'kind', $event)"
                   >
                     <option value="position">Posición</option>
@@ -1326,25 +1274,24 @@
                       step="0.01"
                       [value]="p.estimatedValue"
                       (input)="editPrize(editor.index, 'estimatedValue', $event, true)" /></label
-                  ><label
+                  ><label class="file-picker" fileDrop
                     >Imagen<input
                       type="file"
                       accept="image/png,image/webp,image/jpeg"
                       (change)="uploadImage($event, 'prize', editor.index)"
                   /></label>
                 </div>
-                <button class="button danger" (click)="removePrize(editor.index)">
+                @if(!editorNew()){<button class="button danger" (click)="deleteEditor()">
                   Eliminar premio
-                </button>
+                </button>}
               }
               <div class="savebar">
-                <span>{{ saveStatus() }}</span
-                ><button class="button primary" (click)="closeEditor()">
+                <button class="button" [disabled]="busy()" (click)="cancelEditor()">Cancelar</button><button class="button primary" [disabled]="busy()" (click)="closeEditor()">
                   Guardar borrador y cerrar
                 </button>
               </div>
             </div>
-            <aside class="preview-side">
+            <aside class="preview-side" tabindex="0" aria-label="Vista previa del portal">
               <p class="kicker">Así se verá en el portal</p>
               <app-portal-preview [document]="doc" [kind]="editor.kind" [index]="editor.index" />
               <p class="muted">Los resultados se completan con cada publicación de datos.</p>
@@ -1353,6 +1300,6 @@
         </div>
       }
     }
-  </main>
+  </div>
   <nav class="admin-tabbar" aria-label="Navegación móvil del admin">@for(item of sections;track item[0]){@if(mobileSections.has(item[0])){<a [routerLink]="['/admin',item[0]]" [queryParams]="query()" [attr.aria-current]="section===item[0]?'page':null"><svg [lucideIcon]="item[2]" [size]="20" aria-hidden="true"></svg><span>{{ item[0]==='reto'?'Reto':item[0]==='datos'?'Datos':item[1] }}</span></a>}}</nav>
 </div>

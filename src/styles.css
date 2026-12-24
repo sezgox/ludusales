@@ -2,6 +2,21 @@
 
 @import 'tailwindcss';
 
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('/assets/fonts/bricolage-grotesque.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Figtree';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('/assets/fonts/figtree.woff2') format('woff2');
+}
+
 @theme {
   --color-body: #4a5565;
   --color-page-bg: #f6f8f4;

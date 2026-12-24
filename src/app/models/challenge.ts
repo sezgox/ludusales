@@ -34,7 +34,7 @@ export type Calculation = { positionChangeFromStart?:number; teamId?:string|null
 export type MasterSheet = { sourceName: string; sourceHash: string; headers: string[]; rows: Array<Record<string, string | number>> };
 export type MasterInput = MasterSheet & { mode: ImportMode; allowDecreases: boolean };
 export type MasterPreview = { previewToken: string; entries: Array<{ code: string; fullName: string; score: number; position: number; eligible: boolean; minimumsMissing: string[] }>; projection: { news: NewsItem[] }; warnings: string[] };
-export type TvDisplay = { rankingMode?:'individual'|'teams'|'both'; title: string;endAt?:string;activeMission?:string|null; rankingUnit: string; valuePrecision: number; updatedAt: string | null; seconds: number;
+export type TvDisplay = { missions?:Array<Mission & {progress:number}>; rankingMode?:'individual'|'teams'|'both'; title: string;endAt?:string;activeMission?:string|null; rankingUnit: string; valuePrecision: number; updatedAt: string | null; seconds: number;
   ranking: Array<{ position: number; score: number; name: string }>; goal: number | null; goalUnit: string | null; goalTotal: number;
   teams: Array<{ name: string; average: number }>; news: string[] };
 export type ChallengeHistory = { podiums: Record<string, Array<{ name: string; code?:string; position: number; score: number }>>;

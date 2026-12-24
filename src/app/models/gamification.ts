@@ -32,6 +32,7 @@ export type PrizeKind = 'position' | 'milestone' | 'zone' | 'special' | 'raffle'
 export const prizeLabels: Record<PrizeKind, string> = { position: 'Por puesto', milestone: 'Por hito', zone: 'Por zona', special: 'Especial', raffle: 'Sorteo' };
 
 export type Prize = {
+  active?: boolean;
   publicId: string;
   name: string;
   pictureUrl: string | null;
@@ -72,7 +73,7 @@ export type GamificationDetail = Gamification & {
 };
 
 export type RankingHistoryPoint = { publicId: string; publishedAt: string; position: number; score: string; valuePrecision: number };
-export type RankingPublication = { publicId: string; publishedAt: string; status: 'published' | 'reverted'; sourceName?: string | null; hasWorkbook?: boolean };
+export type RankingPublication = { publicId: string; publishedAt: string; status: 'published' | 'reverted'; sourceName?: string | null; hasWorkbook?: boolean; rowCount?: number };
 
 export type BlockOneCard = {
   publicId: string;

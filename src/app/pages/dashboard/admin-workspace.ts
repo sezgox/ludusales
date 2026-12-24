@@ -1,3 +1,7 @@
+import { FormsModule } from '@angular/forms';
+import { FileDrop } from '../../components/game-visuals/file-drop';
+import { RichTextEditor } from '../../components/rich-text-editor/rich-text-editor';
+import { PersonAvatar, gameIcons } from '../../components/game-visuals/game-visuals';
 import { DatePipe, DecimalPipe, NgOptimizedImage } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -65,7 +69,7 @@ type Collection = 'metrics' | 'rules' | 'minimums' | 'badges' | 'missions' | 'mi
 @Component({
   selector: 'app-admin-workspace',
   imports: [
-    LucideDynamicIcon,
+    FileDrop, FormsModule, RichTextEditor, PersonAvatar, LucideDynamicIcon,
     ChallengePortal,
     AdminModal,
     RouterLink,
@@ -77,7 +81,7 @@ type Collection = 'metrics' | 'rules' | 'minimums' | 'badges' | 'missions' | 'mi
   templateUrl: './admin-workspace.html',
   styleUrl: './admin-workspace.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers:[provideLucideIcons(LucideBuilding2,LucideBookOpen,LucideUsers,LucideAward,LucideTarget,LucideGift,LucideUpload,LucideSettings)],
+  providers:[provideLucideIcons(...gameIcons, LucideBuilding2,LucideBookOpen,LucideUsers,LucideAward,LucideTarget,LucideGift,LucideUpload,LucideSettings)],
 })
 export class AdminWorkspace {
   private readonly admin = inject(AdminApiService);
@@ -106,7 +110,7 @@ export class AdminWorkspace {
     return c ? { public_id: c.public_id, name: c.name } : null;
   });
   readonly portalDraft = computed(() => {
-    const d = this.document(),
+    const d = this.viewDocument(),
       snapshot = this.portalSnapshot();
     if (!d || !snapshot) return null;
     return {
@@ -118,6 +122,11 @@ export class AdminWorkspace {
   });
   readonly detail = signal<GamificationDetail | null>(null);
   readonly document = signal<AdminDocument | null>(null);
+  readonly editorDocument=signal<AdminDocument|null>(null);
+  readonly viewDocument=computed(()=>this.editorDocument()??this.document());
+  readonly editorNew=signal(false);
+  readonly showParticipant=signal(false);
+  readonly rarityPoints=rarityPoints;
   readonly teams = signal<Team[]>([]);
   readonly members = signal<ChallengeMember[]>([]);
   readonly history = signal<RankingPublication[]>([]);
@@ -132,6 +141,18 @@ export class AdminWorkspace {
   readonly step = signal(0);
   readonly editing = signal<{ kind: 'badges' | 'missions' | 'prizes'; index: number } | null>(null);
   readonly company = computed(() => this.companies().find((c) => c.public_id === this.companyId()));
+  readonly sectionStat=computed(()=>{
+    const d=this.document(),today=new Date().toISOString().slice(0,10);
+    switch(this.section){
+      case 'reto':return {value:this.steps.filter((_,i)=>this.stepComplete(i)).length+'/6',label:'pasos configurados'};
+      case 'participantes':return {value:this.members().filter(m=>m.active).length,label:'personas activas'};
+      case 'insignias':return {value:d?.settings.badges.filter(b=>b.active).length??0,label:'insignias activas'};
+      case 'misiones':return {value:d?.settings.missions.filter(m=>m.start<=today&&m.end>=today).length??0,label:'misiones en juego'};
+      case 'premios':return {value:d?.prizes.filter(p=>p.active!==false).length??0,label:'premios activos'};
+      case 'datos':return {value:this.sheet()?.rows.length??0,label:'filas del archivo'};
+      default:return {value:this.statusLabel(this.challenge()?.status),label:'estado del reto'};
+    }
+  });
   readonly challenge = computed(() =>
     this.challenges().find((c) => c.publicId === this.challengeId()),
   );
@@ -184,7 +205,7 @@ export class AdminWorkspace {
   readonly weekdays = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
   readonly missionCalendar = computed(() => {
     const groups = new Map<string, Array<{ mission: Mission; index: number }>>();
-    for (const [index, mission] of (this.document()?.settings.missions ?? []).entries()) {
+    for (const [index, mission] of (this.viewDocument()?.settings.missions ?? []).entries()) {
       const date = new Date(mission.start + 'T12:00:00Z');
       if (!Number.isFinite(date.getTime())) continue;
       date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
@@ -196,10 +217,11 @@ export class AdminWorkspace {
       .map(([start, missions]) => ({ start, missions }));
   });
   readonly templates = computed(() =>
-    missionTemplates(this.document()?.general.startAt ?? '', this.document()?.general.endAt ?? ''),
+    missionTemplates(this.viewDocument()?.general.startAt ?? '', this.viewDocument()?.general.endAt ?? ''),
   );
   readonly accessCode = signal('');
   readonly tvLink = signal('');
+  readonly manualParticipant=signal('');
   readonly uploadStep = signal(0);
   readonly file = signal<File | null>(null);
   readonly sheet = signal<MasterInput | null>(null);
@@ -299,6 +321,8 @@ export class AdminWorkspace {
   async loadChallenge(id: string) {
     await this.flush();
     this.challengeId.set(id);
+    this.editorDocument.set(null);this.editing.set(null);
+    try {this.tvLink.set(globalThis.sessionStorage?.getItem('ludus-tv-'+id)??'');}catch{this.tvLink.set('');}
     this.conflict = false;
     this.preview.set(null);
     this.file.set(null);
@@ -325,6 +349,7 @@ export class AdminWorkspace {
     this.saveStatus.set('Borrador guardado');
   }
   change(next: AdminDocument) {
+    if(this.editorDocument()){this.editorDocument.set(next);return;}
     this.document.set(next);
     this.generation++;
     this.dirty.set(true);
@@ -369,7 +394,7 @@ export class AdminWorkspace {
     if (this.dirty()) await this.flush();
   }
   setGeneral(key: string, event: Event, numeric = false) {
-    const d = this.document();
+    const d = this.viewDocument();
     if (d)
       this.change({
         ...d,
@@ -385,11 +410,11 @@ export class AdminWorkspace {
       });
   }
   setSetting(key: string, value: unknown) {
-    const d = this.document();
+    const d = this.viewDocument();
     if (d) this.change({ ...d, settings: { ...d.settings, [key]: value } });
   }
   setMode(mode: 'individual' | 'teams' | 'both') {
-    const d = this.document();
+    const d = this.viewDocument();
     if (d)
       this.change({
         ...d,
@@ -397,18 +422,18 @@ export class AdminWorkspace {
       });
   }
   togglePage(page: string, checked: boolean) {
-    const pages = this.document()?.settings.enabledPages ?? [];
+    const pages = this.viewDocument()?.settings.enabledPages ?? [];
     this.setSetting('enabledPages', checked ? [...pages, page] : pages.filter((p) => p !== page));
   }
   toggleDay(day: number) {
-    const days = this.document()?.settings.updateDays ?? [];
+    const days = this.viewDocument()?.settings.updateDays ?? [];
     this.setSetting(
       'updateDays',
       days.includes(day) ? days.filter((d) => d !== day) : [...days, day],
     );
   }
   edit(collection: Collection, index: number, key: string, event: Event, numeric = false) {
-    const d = this.document();
+    const d = this.viewDocument();
     if (!d) return;
     let value: unknown = numeric
       ? key === 'multiplier' && this.value(event) === ''
@@ -428,12 +453,7 @@ export class AdminWorkspace {
     this.change({ ...d, settings: { ...d.settings, [collection]: list } });
   }
   remove(collection: Collection, index: number) {
-    const d = this.document();
-    if(d&&(collection==='missions'||collection==='badges')){
-      const item=d.settings[collection][index];
-      if(item){const awarded=this.detail()?.ranking.some(e=>collection==='badges'?e.calculation?.badgeIds.includes(item.id):e.calculation?.missionAwards?.some(a=>a.id===item.id));
-        if(awarded&&!confirm(`«${item.title}» ya ha dado puntos. Al eliminarla se retirarán y se restarán en la siguiente publicación. ¿Continuar?`))return;}
-    }
+    const d = this.viewDocument();
     if (d)
       this.change({
         ...d,
@@ -444,7 +464,8 @@ export class AdminWorkspace {
       });
   }
   add(collection: Collection) {
-    const d = this.document();
+    if(collection==='badges'||collection==='missions')this.beginPanel();
+    const d = this.viewDocument();
     if (!d) return;
     const id = crypto.randomUUID();
     const item = {
@@ -500,10 +521,11 @@ export class AdminWorkspace {
       this.editing.set({ kind: collection, index: (d.settings[collection] ?? []).length });
   }
   addTemplate(index: number) {
-    const d = this.document();
+    if(!this.editorDocument())this.beginPanel();
+    const d = this.viewDocument();
     if (!d) return;
     this.ensureStandardMetrics();
-    const current = this.document()!;
+    const current = this.viewDocument()!;
     this.change({
       ...current,
       settings: {
@@ -514,7 +536,7 @@ export class AdminWorkspace {
     this.editing.set({ kind: 'missions', index: d.settings.missions.length });
   }
   ensureStandardMetrics() {
-    const d = this.document();
+    const d = this.viewDocument();
     if (!d) return;
     const all = [
       ['ventas_cerradas', 'Ventas cerradas', 'sum'],
@@ -544,7 +566,7 @@ export class AdminWorkspace {
   }
   loadPack() {
     this.ensureStandardMetrics();
-    const d = this.document()!;
+    const d = this.viewDocument()!;
     this.change({
       ...d,
       settings: {
@@ -557,7 +579,7 @@ export class AdminWorkspace {
     });
   }
   moveTie(index: number, direction: number) {
-    const list = [...(this.document()?.settings.tieBreakers ?? [])];
+    const list = [...(this.viewDocument()?.settings.tieBreakers ?? [])];
     const target = index + direction;
     if (target < 0 || target >= list.length) return;
     [list[index], list[target]] = [list[target], list[index]];
@@ -565,19 +587,86 @@ export class AdminWorkspace {
   }
   addTie(event: Event) {
     const key = this.value(event);
-    if (key && !this.document()?.settings.tieBreakers.includes(key))
-      this.setSetting('tieBreakers', [...(this.document()?.settings.tieBreakers ?? []), key]);
+    if (key && !this.viewDocument()?.settings.tieBreakers.includes(key))
+      this.setSetting('tieBreakers', [...(this.viewDocument()?.settings.tieBreakers ?? []), key]);
   }
   removeTie(index: number) {
     this.setSetting(
       'tieBreakers',
-      this.document()?.settings.tieBreakers.filter((_, i) => i !== index),
+      this.viewDocument()?.settings.tieBreakers.filter((_, i) => i !== index),
     );
   }
+  beginPanel():void {
+    const d=this.document();if(!d)return;
+    this.manualParticipant.set('');
+    this.editorDocument.set(structuredClone(d));this.editorNew.set(true);
+  }
+  openEditor(kind:'badges'|'missions'|'prizes',index:number):void {
+    this.beginPanel();this.editorNew.set(false);this.editing.set({kind,index});
+  }
+  cancelEditor():void {
+    if(this.busy())return;
+    this.editorDocument.set(null);this.editing.set(null);this.editorNew.set(false);
+  }
+  setDescription(value:string):void {const d=this.viewDocument();if(d)this.change({...d,general:{...d.general,description:value}});}
+  setEditorValue(kind:'badges'|'missions',index:number,key:string,value:string):void {
+    this.edit(kind,index,key,{target:{value}} as unknown as Event);
+  }
+  setMissionChoice(index:number,value:string):void {this.setMissionKind(index,{target:{value}} as unknown as Event);}
   async closeEditor() {
     await this.run(async () => {
+      const next=this.editorDocument();if(!next)return;
+      this.editorDocument.set(null);this.editing.set(null);this.editorNew.set(false);this.change(next);
       await this.flush();
-      this.editing.set(null);
+    });
+  }
+  async deleteEditor():Promise<void>{
+    const editor=this.editing();if(!editor||this.editorNew())return;
+    if(!confirm('¿Eliminar este elemento definitivamente? Si ha concedido puntos, se recalcularán en la próxima publicación.'))return;
+    if(editor.kind==='prizes'){
+      const p=this.viewDocument()?.prizes[editor.index];
+      if(p?.kind==='position'&&(p.rankingPosition??4)<=3){this.feedback.set('Los tres premios del podio son obligatorios. Puedes editarlos.');return;}
+      const d=this.viewDocument();if(d)this.change({...d,prizes:d.prizes.filter((_,i)=>i!==editor.index)});
+    }else this.remove(editor.kind,editor.index);
+    await this.closeEditor();
+  }
+  async copy(value:string):Promise<void>{try{await navigator.clipboard.writeText(value);this.feedback.set('Copiado al portapapeles.');}catch{this.error.set('No se pudo copiar. Selecciona el texto y cópialo manualmente.');}}
+  stepComplete(index:number):boolean {
+    const d=this.document();if(!d)return false;
+    return [!!(d.general.title&&d.general.startAt&&d.general.endAt),!!d.coverKey,!!d.settings.rankingMode,Number(d.general.goal)>0,d.settings.rules.length>0,d.settings.minimums.length>0][index]??false;
+  }
+  teamCount(id:string):number{return this.members().filter(m=>m.teamId===id&&m.active).length;}
+  async updateMember(member:ChallengeMember,key:'teamId'|'active',event:Event):Promise<void>{
+    await this.run(async()=>{const team=this.teams().find(t=>t.id===this.value(event));this.members.set(await firstValueFrom(this.data.saveMember(this.challengeId(),{...member,...(key==='active'?{active:this.checked(event)}:{teamId:team?.id??'',zone:team?.name??''})})));this.invalidate();});
+  }
+  useTemplate(index:number):void {
+    const editor=this.editing();if(!editor||editor.kind!=='missions')return;
+    this.ensureStandardMetrics();
+    const d=this.viewDocument();if(!d)return;
+    const previous=d.settings.missions[editor.index],template=this.templates()[index];
+    this.change({...d,settings:{...d.settings,missions:d.settings.missions.map((m,i)=>i===editor.index?{...template,id:previous.id}:m)}});
+  }
+  async duplicateChallenge():Promise<void>{
+    const source=this.document();if(!source)return;
+    const originalId=this.challengeId(),copy=structuredClone(source);await this.newChallenge();
+    if(this.error()||!this.document()||this.challengeId()===originalId)return;
+    copy.general.title+=' · Copia';
+    copy.settings.badges=copy.settings.badges.map(b=>({...b,id:crypto.randomUUID()}));
+    copy.settings.missions=copy.settings.missions.map(m=>({...m,id:crypto.randomUUID()}));
+    copy.settings.milestones=copy.settings.milestones?.map(m=>({...m,id:crypto.randomUUID()}));
+    copy.prizes=copy.prizes.map(p=>({...p,publicId:crypto.randomUUID()}));
+    await this.run(async()=>{
+      const copied=new Map<string,string>();
+      const copyImage=async(key:string|null|undefined)=>{
+        if(!key)return null;if(copied.has(key))return copied.get(key)!;
+        const response=await fetch(this.media(key),{credentials:'include'});
+        if(!response.ok)throw Error('No se pudo copiar la imagen. El nuevo reto sigue como borrador.');
+        const image=await firstValueFrom(this.admin.image(this.challengeId(),await response.blob()));copied.set(key,image.key);return image.key;
+      };
+      copy.coverKey=await copyImage(copy.coverKey);
+      for(const b of copy.settings.badges)if(b.imageKey)b.imageKey=(await copyImage(b.imageKey))!;
+      for(const p of copy.prizes)p.pictureKey=await copyImage(p.pictureKey);
+      this.change(copy);await this.flush();this.feedback.set('Reto duplicado como borrador, sin resultados ni concesiones.');
     });
   }
   async publish() {
@@ -625,7 +714,7 @@ export class AdminWorkspace {
       );
       this.challenges.update((c) => [result.gamification, ...c]);
       await this.loadChallenge(result.gamification.publicId);
-      const draft = this.document();
+      const draft = this.viewDocument();
       if (draft && !draft.prizes.length) this.change({ ...draft, prizes: [1, 2, 3].map(position => ({
         publicId: crypto.randomUUID(), name: `Premio ${position}.º puesto`, kind: 'position' as const,
         rankingPosition: position, description: '', parameter: '', estimatedValue: null, pictureKey: null,
@@ -669,7 +758,7 @@ export class AdminWorkspace {
       const result = await firstValueFrom(
         this.admin.image(this.challengeId(), await this.images.toUploadableWebp(file)),
       );
-      const d = this.document()!;
+      const d = this.viewDocument()!;
       if (target === 'cover') this.change({ ...d, coverKey: result.key });
       else if (target === 'badge')
         this.change({
@@ -693,6 +782,7 @@ export class AdminWorkspace {
     return this.admin.media(key);
   }
   editParticipant(member: ChallengeMember) {
+    this.showParticipant.set(true);
     this.participant.set({
       code: member.code,
       fullName: member.fullName,
@@ -721,7 +811,7 @@ export class AdminWorkspace {
         role: 'Comercial',
         active: true,
       });
-      this.invalidate();
+      this.invalidate();this.showParticipant.set(false);
     });
   }
   async importParticipants(event: Event) {
@@ -749,6 +839,7 @@ export class AdminWorkspace {
         );
       }
       this.feedback.set('Participantes importados.');
+      this.showParticipant.set(false);
       this.invalidate();
     });
   }
@@ -770,7 +861,8 @@ export class AdminWorkspace {
     });
   }
   addPrize() {
-    const d = this.document();
+    this.beginPanel();
+    const d = this.viewDocument();
     if (!d) return;
     this.change({
       ...d,
@@ -791,7 +883,7 @@ export class AdminWorkspace {
     this.editing.set({ kind: 'prizes', index: d.prizes.length });
   }
   editPrize(index: number, key: string, event: Event, numeric = false) {
-    const d = this.document();
+    const d = this.viewDocument();
     if (d)
       this.change({
         ...d,
@@ -799,7 +891,7 @@ export class AdminWorkspace {
           i === index
             ? {
                 ...p,
-                [key]: numeric
+                [key]: (event.target as HTMLInputElement).type==='checkbox' ? this.checked(event) : numeric
                   ? this.value(event) === ''
                     ? null
                     : this.number(event)
@@ -810,7 +902,7 @@ export class AdminWorkspace {
       });
   }
   removePrize(index: number) {
-    const d = this.document();
+    const d = this.viewDocument();
     const prize=d?.prizes[index];
     if(prize?.kind==='position'&&prize.rankingPosition!=null&&prize.rankingPosition<=3){this.feedback.set('El podio de los tres primeros puestos es obligatorio. Puedes editar sus premios.');return;}
     if (d) this.change({ ...d, prizes: d.prizes.filter((_, i) => i !== index) });
@@ -818,9 +910,9 @@ export class AdminWorkspace {
   }
   setMissionKind(index: number, event: Event) {
     const value = this.value(event);
-    const current = this.document()?.settings.missions[index];
+    const current = this.viewDocument()?.settings.missions[index];
     const kind = value === 'solo' ? (current?.kind === 'most' ? 'most' : 'first') : value;
-    const d = this.document();
+    const d = this.viewDocument();
     if (d)
       this.change({
         ...d,
@@ -834,15 +926,15 @@ export class AdminWorkspace {
   }
   setStreak(key: 'length' | 'points', event: Event) {
     this.setSetting('streak', {
-      length: this.document()?.settings.streak?.length ?? 3,
-      points: this.document()?.settings.streak?.points ?? 0,
+      length: this.viewDocument()?.settings.streak?.length ?? 3,
+      points: this.viewDocument()?.settings.streak?.points ?? 0,
       [key]: this.number(event),
     });
   }
-  setSimulatorExample(key:string,event:Event){this.setSetting('simulatorExample',{...this.document()?.settings.simulatorExample,[key]:this.number(event)});}
+  setSimulatorExample(key:string,event:Event){this.setSetting('simulatorExample',{...this.viewDocument()?.settings.simulatorExample,[key]:this.number(event)});}
   async teamImage(event:Event){const input=event.target as HTMLInputElement;const file=input.files?.[0];if(!file)return;await this.run(async()=>{const image=await this.images.toUploadableWebp(file);const result=await firstValueFrom(this.admin.image(this.challengeId(),image));this.team.update(t=>({...t,imageKey:result.key}));});input.value='';}
   setHidden(key: string, event: Event) {
-    const hidden = this.document()?.settings.hiddenMetrics ?? [];
+    const hidden = this.viewDocument()?.settings.hiddenMetrics ?? [];
     this.setSetting(
       'hiddenMetrics',
       this.checked(event) ? hidden.filter((x) => x !== key) : [...new Set([...hidden, key])],
@@ -979,9 +1071,11 @@ export class AdminWorkspace {
       if (action === 'create') {
         const result = await firstValueFrom(this.data.createTvLink(this.challengeId()));
         this.tvLink.set(location.origin + '/tv#' + result.token);
+        try{sessionStorage.setItem('ludus-tv-'+this.challengeId(),this.tvLink());}catch{}
       } else {
         await firstValueFrom(this.data.revokeTvLink(this.challengeId()));
         this.tvLink.set('');
+        try{sessionStorage.removeItem('ludus-tv-'+this.challengeId());}catch{}
         this.feedback.set('Enlace TV revocado.');
       }
     });

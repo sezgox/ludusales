@@ -85,6 +85,37 @@ describe('admin draft persistence', () => {
     ]}});
     expect(workspace.previewNews().map(item=>item.text)).toEqual(['Récord público']);
   });
+  it('keeps badge panel changes local and Cancel discards them without saving', async()=>{
+    const fixture=TestBed.createComponent(AdminWorkspace), workspace=fixture.componentInstance;
+    const initial=document();initial.settings.badges=[{id:'rare',title:'Imparable',description:'Original',rarity:'rare',points:10,rule:'points',metric:'ventas',threshold:100,icon:'rocket',active:true}];
+    workspace.document.set(initial);workspace.openEditor('badges',0);
+    workspace.setEditorValue('badges',0,'title','Cambio local');
+    expect(workspace.viewDocument()?.settings.badges[0].title).toBe('Cambio local');
+    expect(workspace.document()?.settings.badges[0]).toMatchObject({title:'Imparable',rarity:'rare',icon:'rocket',rule:'points'});
+    await workspace.flush();expect(api.save).not.toHaveBeenCalled();
+    workspace.cancelEditor();expect(workspace.viewDocument()).toEqual(initial);fixture.destroy();
+  });
+  it('does not persist a newly created badge until Save and preserves all configuration',async()=>{
+    api.save.mockReturnValue(of({revision:'saved'}));
+    const fixture=TestBed.createComponent(AdminWorkspace),workspace=fixture.componentInstance;
+    workspace.document.set(document());workspace.challengeId.set('reto');
+    workspace.add('badges');expect(workspace.editorNew()).toBe(true);
+    expect(workspace.document()?.settings.badges).toHaveLength(0);
+    workspace.cancelEditor();expect(api.save).not.toHaveBeenCalled();
+    workspace.add('badges');workspace.setEditorValue('badges',0,'rarity','rare');workspace.setEditorValue('badges',0,'icon','rocket');
+    await workspace.closeEditor();expect(api.save).toHaveBeenCalledTimes(1);
+    expect(workspace.document()?.settings.badges[0]).toMatchObject({rarity:'rare',icon:'rocket',points:10});
+    expect(workspace.editing()).toBeNull();fixture.destroy();
+  });
+  it('creates required metrics inside the local panel when choosing a mission template',()=>{
+    const fixture=TestBed.createComponent(AdminWorkspace),workspace=fixture.componentInstance;
+    workspace.document.set(document());workspace.add('missions');workspace.useTemplate(0);
+    const draft=workspace.viewDocument()!;
+    expect(draft.settings.missions[0].metric).toBe('ventas_estrategicas');
+    expect(draft.settings.metrics.some(m=>m.key==='ventas_estrategicas')).toBe(true);
+    expect(workspace.document()?.settings.metrics).toEqual([]);
+    workspace.cancelEditor();expect(workspace.document()?.settings.missions).toEqual([]);fixture.destroy();
+  });
   it('saves edits made while an earlier save is in flight before allowing navigation', async () => {
     const first = new Subject<{ revision: string }>();
     api.save.mockReturnValueOnce(first).mockReturnValueOnce(of({ revision: 'revision-2' }));

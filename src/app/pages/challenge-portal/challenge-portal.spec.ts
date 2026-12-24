@@ -37,6 +37,20 @@ async function render(view:string) {
 }
 
 describe('portal requirements regressions',()=>{
+  it('orders ongoing mission weeks before scheduled and finished weeks',async()=>{
+    const fixture=await render('misiones'),data=challenge();
+    const mission={id:'active',title:'En curso',description:'Objetivo',kind:'all' as const,metric:'ventas',threshold:5,reward:20,featured:true,start:'2000-01-01',end:'2090-01-01'};
+    data.challengeInfo!.missions=[{...mission,id:'past',start:'1999-01-01',end:'1999-02-01'}, {...mission,id:'future',start:'2091-01-01',end:'2091-02-01'},mission];
+    fixture.componentRef.setInput('previewChallenge',data);fixture.detectChanges();
+    expect(fixture.componentInstance.missionWeeks().flatMap(week=>week.missions.map(m=>m.id))).toEqual(['active','future','past']);
+  });
+  it('falls back to Inicio for an unknown preview and formats profile measurements in Spanish',async()=>{
+    const fixture=await render('reglas');
+    expect(fixture.componentInstance.section).toBe('inicio');
+    expect(fixture.nativeElement.textContent).toContain('Meta del equipo');
+    expect(fixture.componentInstance.formatField('Satisfacción','4.2')).toBe('4,2');
+    expect(fixture.componentInstance.formatField('Importe vendido','1900')).toMatch(/1\.900,00.*€/);
+  });
   it('renders a cover without interrupting the home content',async()=>{
     const fixture=await render('inicio');
     expect(fixture.nativeElement.querySelector('.challenge-cover img')).toBeTruthy();

@@ -11,7 +11,7 @@
     <button type="button" class="rich-text-editor__underline" aria-label="Subrayado" [class.is-active]="isActive('underline')" [attr.aria-pressed]="isActive('underline')" [disabled]="disabled()" (click)="toggleUnderline()">U</button>
     <button type="button" class="rich-text-editor__strike" aria-label="Tachado" [class.is-active]="isActive('strike')" [attr.aria-pressed]="isActive('strike')" [disabled]="disabled()" (click)="toggleStrike()">S</button>
     <button type="button" aria-label="Lista con viñetas" [class.is-active]="isActive('bulletList')" [attr.aria-pressed]="isActive('bulletList')" [disabled]="disabled()" (click)="toggleBulletList()">• Lista</button>
-    <button type="button" aria-label="Lista numerada" [class.is-active]="isActive('orderedList')" [attr.aria-pressed]="isActive('orderedList')" [disabled]="disabled()" (click)="toggleOrderedList()">1. Lista</button>
+    <button type="button" aria-label="Lista numerada" [class.is-active]="isActive('orderedList')" [attr.aria-pressed]="isActive('orderedList')" [disabled]="disabled()" (click)="toggleOrderedList()">Lista numerada</button>
     <button type="button" aria-label="Cita" [class.is-active]="isActive('blockquote')" [attr.aria-pressed]="isActive('blockquote')" [disabled]="disabled()" (click)="toggleBlockquote()">❝</button>
     <button type="button" aria-label="Editar enlace" [class.is-active]="isActive('link')" [attr.aria-pressed]="isActive('link')" [attr.aria-expanded]="linkFormOpen()" [disabled]="disabled()" (click)="openLinkForm()">Enlace</button>
   </div>

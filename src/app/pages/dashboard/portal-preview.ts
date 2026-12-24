@@ -1,42 +1,28 @@
-import { DecimalPipe, NgOptimizedImage } from '@angular/common';
+import { BadgeMedal, MissionCard, PrizeArtwork } from '../../components/game-visuals/game-visuals';
+import { DatePipe, DecimalPipe, NgOptimizedImage } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import type { AdminDocument } from '../../models/admin';
 import type { Badge, Mission } from '../../models/challenge';
 import { rarityLabels, missionLabels } from '../../models/challenge';
 import type { Prize } from '../../models/gamification';
 import { ApiUrlService } from '../../services/api-url.service';
-import { LucideDynamicIcon, LucideZap, LucideFlag, LucideFlame, LucideRocket, LucideTrendingUp, LucideTrophy, LucideCrown, LucideCheck, LucideSmile, LucideGem, LucideStar, LucideTarget, LucideShieldCheck, LucideUsers, LucideSwords, LucideClock, LucideAward, provideLucideIcons } from '@lucide/angular';
 @Component({
   selector: 'app-portal-preview',
-  imports: [DecimalPipe, NgOptimizedImage, LucideDynamicIcon],
-  providers: [provideLucideIcons(LucideZap, LucideFlag, LucideFlame, LucideRocket, LucideTrendingUp, LucideTrophy, LucideCrown, LucideCheck, LucideSmile, LucideGem, LucideStar, LucideTarget, LucideShieldCheck, LucideUsers, LucideSwords, LucideClock, LucideAward)],
+  imports: [BadgeMedal, MissionCard, PrizeArtwork, DatePipe, DecimalPipe, NgOptimizedImage],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (shownBadge(); as b) {
-      <article class="preview-card badge">
-        <span [class]="'medal ' + b.rarity">
-          @if (image(b.imageKey, b.imageUrl); as url) {
-            <img [ngSrc]="url" width="80" height="80" alt="" />
-          } @else {
-            <svg [lucideIcon]="b.icon || 'award'" [size]="38" aria-hidden="true"></svg>
-          }</span
-        ><strong>{{ b.title }}</strong
-        ><span>{{ rarityLabels[b.rarity] }} · +{{ b.points }} pts</span>
-        <p>{{ b.description }}</p>
+      <article [class]="'preview-card badge '+b.rarity">
+        <app-badge-medal [badge]="b" /><strong>{{ b.title }}</strong>
+        <span>{{ rarityLabels[b.rarity] }}</span><p>{{ b.description }}</p>
       </article>
     } @else if (shownMission(); as m) {
-      <article class="preview-card mission">
-        <span class="kicker">{{ missionLabels[m.kind] }}</span
-        ><strong>{{ m.title }}</strong>
-        <p>{{ m.description }}</p>
-        <small>{{ m.start }} – {{ m.end }}</small
-        ><b class="reward">+{{ m.reward }} pts</b>
-      </article>
+      <app-mission-card [mission]="m" />
     } @else if (shownPrize(); as p) {
       <article class="preview-card prize">
         @if (image(p.pictureKey, p.pictureUrl); as url) {
           <img [ngSrc]="url" width="320" height="180" alt="" />
-        }
+        } @else { <app-prize-artwork /> }
         <span class="kicker">{{
           p.kind === 'position'
             ? 'Puesto ' + p.rankingPosition
@@ -51,7 +37,7 @@ import { LucideDynamicIcon, LucideZap, LucideFlag, LucideFlame, LucideRocket, Lu
         ><strong>{{ p.name }}</strong>
         <p>{{ p.description }}</p>
         @if (p.estimatedValue != null) {
-          <span>{{ p.estimatedValue | number: '1.0-2' }} €</span>
+          <span class="reward">{{ p.estimatedValue | number: '1.0-2' }} €</span>
         }
       </article>
     } @else if (document(); as doc) {
@@ -59,7 +45,7 @@ import { LucideDynamicIcon, LucideZap, LucideFlag, LucideFlame, LucideRocket, Lu
         @if (doc.coverKey) {
           <img [ngSrc]="image(doc.coverKey)!" width="640" height="200" alt="Portada del reto" />
         }
-        <span class="kicker">{{ doc.general.startAt }} – {{ doc.general.endAt }}</span
+        <span class="kicker">{{ doc.general.startAt | date:'d MMM' }} – {{ doc.general.endAt | date:'d MMM' }}</span
         ><strong>{{ doc.general.title }}</strong>
         <div [innerHTML]="doc.general.description"></div>
         @if (doc.general.goal) {
@@ -101,35 +87,12 @@ import { LucideDynamicIcon, LucideZap, LucideFlag, LucideFlame, LucideRocket, Lu
           system-ui,
           sans-serif;
       }
+      .prize app-prize-artwork { margin: -24px -24px 4px; }
       .badge {
         text-align: center;
         align-items: center;
       }
-      .medal {
-        display: grid;
-        place-items: center;
-        width: 80px;
-        height: 80px;
-        border: 3px solid #10261a;
-        border-radius: 50%;
-        font-size: 38px;
-        overflow: hidden;
-        background: #dff0e3;
-      }
-      .rare {
-        background: #dce8f5;
-      }
-      .epic {
-        background: #eee2fa;
-      }
-      .legendary {
-        background: #ffc72c;
-      }
-      .medal img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-      }
+      .badge.common>span{color:#1d622e}.badge.rare>span{color:#2865a2}.badge.epic>span{color:#7740a7}.badge.legendary>span{color:#795000}
       .kicker {
         font-size: 12px;
         text-transform: uppercase;
@@ -193,29 +156,5 @@ export class PortalPreview {
   });
   image(key?: string | null, url?: string | null) {
     return url ?? (key ? this.urls.endpoint('/media/' + key) : null);
-  }
-  symbol(icon?: string) {
-    return (
-      (
-        {
-          zap: 'ϟ',
-          flag: '⚑',
-          flame: '♨',
-          rocket: '↗',
-          'trending-up': '↗',
-          trophy: '♜',
-          crown: '♛',
-          check: '✓',
-          smile: '☺',
-          gem: '◇',
-          star: '★',
-          target: '◎',
-          'shield-check': '⬡',
-          users: '♧',
-          swords: '⚔',
-          clock: '◷',
-        } as Record<string, string>
-      )[icon ?? ''] ?? '✦'
-    );
   }
 }

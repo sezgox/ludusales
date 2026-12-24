@@ -1,4 +1,4 @@
-import { PortalPreview } from '../dashboard/portal-preview';
+import { BadgeMedal, MissionCard, PersonAvatar, PrizeArtwork, gameIcons } from '../../components/game-visuals/game-visuals';
 import { CurrencyPipe, DatePipe, DecimalPipe, DOCUMENT, NgOptimizedImage, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
@@ -14,7 +14,7 @@ import { GamificationApiService } from '../../services/gamification-api.service'
 import { GamificationStore } from '../../services/gamification.store';
 
 const millisecondsPerDay = 86_400_000;
-const tvViews = ['Clasificación', 'Meta y zonas', 'Novedades'] as const;
+const tvViews = ['Clasificación', 'Meta y equipos', 'Misiones', 'Novedades'] as const;
 const navItems = [
   { path: 'inicio', title: 'Inicio', icon: 'house' },
   { path: 'ranking', title: 'Ranking', icon: 'trophy' },
@@ -36,8 +36,8 @@ type HistoryState = { status: 'ready'; points: RankingHistoryPoint[] } | { statu
 
 @Component({
   selector: 'app-challenge-portal',
-  imports: [PortalPreview, CurrencyPipe, DatePipe, DecimalPipe, NgOptimizedImage, NgTemplateOutlet, RouterLink, LucideDynamicIcon],
-  providers: [provideLucideIcons(LucideAward, LucideBookOpen, LucideEllipsis, LucideGift, LucideHistory, LucideHouse, LucideLogOut, LucideSwords, LucideTarget, LucideTrophy, LucideUsers)],
+  imports: [BadgeMedal, MissionCard, PersonAvatar, PrizeArtwork, CurrencyPipe, DatePipe, DecimalPipe, NgOptimizedImage, NgTemplateOutlet, RouterLink, LucideDynamicIcon],
+  providers: [provideLucideIcons(...gameIcons, LucideAward, LucideBookOpen, LucideEllipsis, LucideGift, LucideHistory, LucideHouse, LucideLogOut, LucideSwords, LucideTarget, LucideTrophy, LucideUsers)],
   templateUrl: './challenge-portal.html',
   styleUrl: './challenge-portal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -63,7 +63,10 @@ export class ChallengePortal {
   readonly missionKinds = ['solo','all','collective','zones'] as const;
   readonly missionFilterLabels={solo:'Ganador único',all:'Para todos',collective:'Entre todos',zones:'Por zonas'};
   readonly rarities = Object.keys(rarityLabels) as BadgeRarity[];
-  get section(){return (this.previewCompany()?this.queryParams().get('view')??'inicio':this.route.snapshot.data['section']) as typeof navItems[number]['path']|'ficha'|'tv';}
+  get section(): typeof navItems[number]['path']|'ficha'|'tv' {
+    const requested=this.previewCompany()?this.queryParams().get('view')??'inicio':this.route.snapshot.data['section'];
+    return [...navItems.map(i=>i.path),'ficha','tv'].includes(requested)?requested:'inicio';
+  }
   readonly gamifications = computed(() => this.previewChallenge()?[this.previewChallenge()!]:this.store.gamifications().filter(({ status }) => status !== 'draft'));
   readonly completed = computed(() => this.gamifications().filter(({ status }) => status === 'closed' || status === 'inactive'));
   readonly selectedId = computed(() => {
@@ -80,13 +83,19 @@ export class ChallengePortal {
     return detail?.publicId === this.selectedId() ? detail : null;
   });
   readonly error = this.store.feedback;
-  readonly scoreDigits = computed(() => `1.0-${this.challenge()?.valuePrecision ?? 0}`);
+  readonly scoreDigits = computed(() => '1.0-0');
   readonly loading = computed(() => {
     if(this.previewChallenge())return false;
     const company = this.company();
     return !!company && !this.error() && (!this.store.hasCompany(company.public_id) || (this.selectedId() && !this.challenge()));
   });
   readonly search = signal('');
+  readonly filtersOpen=signal(false);
+  readonly shareDetail=signal<{badge:Badge;entry:RankingEntry}|null>(null);
+  readonly shareFeedback=signal('');
+  readonly tvControls=signal(true);
+  private controlsTimer: ReturnType<typeof setTimeout>|null=null;
+  readonly tvViews=tvViews;
   readonly selectedZone = signal('');
   readonly rankingView = signal<'individual' | 'zones' | 'improved'>('individual');
   readonly weekly = signal(false);
@@ -98,7 +107,7 @@ export class ChallengePortal {
   readonly pointsName = computed(()=>this.info()?.pointsName??'Ludu Points');
   readonly projection = computed(() => this.info()?.projection);
   readonly rankingMode=computed(()=>this.info()?.rankingMode??(this.info()?.showTeams?'both':'individual'));
-  readonly nav = computed(() => navItems.filter(item=>(!this.info()?.enabledPages || item.path==='mas' || this.info()!.enabledPages!.includes(item.path)) && (item.path!=='equipos'||this.rankingMode()!=='individual') && (item.path!=='ranking'||this.rankingMode()!=='teams')));
+  readonly nav = computed(() => navItems.filter(item=>(!this.info()?.enabledPages || ['inicio','ranking','equipos','reto','mas'].includes(item.path) || this.info()!.enabledPages!.includes(item.path)) && (item.path!=='equipos'||this.rankingMode()!=='individual') && (item.path!=='ranking'||this.rankingMode()!=='teams')));
   readonly primaryRankingPath=computed(()=>this.rankingMode()==='teams'?'/dashboard/equipos':'/dashboard/ranking');
   readonly openedTeam=signal<string|null>(null);
   readonly teamWeekly=signal(false);
@@ -107,7 +116,16 @@ export class ChallengePortal {
   readonly nextMilestone=computed(()=>this.projection()?.milestones?.find(m=>!m.achieved));
   readonly nextPrize=computed(()=>{const person=this.participant();return person?this.challenge()?.prizes.filter(p=>p.kind==='milestone'&&Number(p.parameter)>Number(person.score)).sort((a,b)=>Number(a.parameter)-Number(b.parameter))[0]:null;});
   readonly nextPrizeDistance=computed(()=>Number(this.nextPrize()?.parameter??0)-Number(this.participant()?.score??0));
-  readonly missionWeeks=computed(()=>{const groups=new Map<string,Mission[]>();for(const m of this.missions()){const day=new Date(m.start+'T12:00:00');day.setDate(day.getDate()-(day.getDay()+6)%7);const key=day.toISOString().slice(0,10);groups.set(key,[...(groups.get(key)??[]),m]);}return [...groups].sort(([a],[b])=>a.localeCompare(b)).map(([start,missions])=>({start,missions}));});
+  readonly missionWeeks=computed(()=>{
+    const groups=new Map<string,Mission[]>();
+    for(const mission of this.missions()){
+      const day=new Date(mission.start+'T12:00:00');day.setDate(day.getDate()-(day.getDay()+6)%7);
+      const key=day.toISOString().slice(0,10);groups.set(key,[...(groups.get(key)??[]),mission]);
+    }
+    const today=this.now().toISOString().slice(0,10);
+    const state=(missions:Mission[])=>missions.some(m=>m.start<=today&&m.end>=today)?0:missions.some(m=>m.start>today)?1:2;
+    return [...groups].sort(([a,left],[b,right])=>state(left)-state(right)||(state(left)===2?b.localeCompare(a):a.localeCompare(b))).map(([start,missions])=>({start,missions}));
+  });
 
   readonly moreLinks = computed(() => this.nav().filter(({ path }) => !mobilePaths.has(path)));
   readonly calculatedGoal = computed(() => this.projection()?.goalTotal ?? Number(this.challenge()?.rankingTotal ?? 0));
@@ -306,7 +324,7 @@ export class ChallengePortal {
 
   previousTv(): void { this.tvSlide.update((slide) => (slide + tvViews.length - 1) % tvViews.length); }
 
-  missionResult(mission: Mission) { const result=this.projection()?.missions.find(({id})=>id===mission.id);if(!result)return undefined;const today=this.now().toISOString().slice(0,10);return{...result,status:today<mission.start?'upcoming':today>=mission.end?'closed':result.status}; }
+  missionResult(mission: Mission) { const result=this.projection()?.missions.find(({id})=>id===mission.id);if(!result)return undefined;const today=this.now().toISOString().slice(0,10);return{...result,status:today<mission.start?'upcoming':today>mission.end?'closed':result.status}; }
   missionKindLabel(mission: Mission): string { return missionLabels[mission.kind]; }
   metricLabel(key: string): string { return this.info()?.metrics.find(metric => metric.key === key)?.label ?? key; }
 
@@ -339,14 +357,24 @@ export class ChallengePortal {
     this.simulator.update((values) => ({ ...values, [metric]: Number.isFinite(input.valueAsNumber) ? Math.max(0, input.valueAsNumber) : 0 }));
   }
 
-  async shareBadge(badge: Badge, entry: RankingEntry): Promise<void> {
-    const content = `${entry.fullName} consiguió «${badge.title}» en ${this.challenge()?.title}.`;
-    if (typeof navigator.share === 'function') {
-      await navigator.share({ text: content }).catch(() => undefined);
-    } else {
-      await navigator.clipboard.writeText(content).catch(() => undefined);
-    }
+  shareBadge(badge: Badge, entry: RankingEntry): void {
+    this.shareDetail.set({badge,entry}); this.shareFeedback.set('');
   }
+  async copyAchievement(): Promise<void> {
+    const detail=this.shareDetail();if(!detail)return;
+    try { await navigator.clipboard.writeText(`${detail.entry.fullName} consiguió «${detail.badge.title}» en ${this.challenge()?.title}. +${detail.badge.points} puntos.`);this.shareFeedback.set('Logro copiado. Ya puedes compartirlo.'); }
+    catch { this.shareFeedback.set('No se pudo copiar. Selecciona el texto de la tarjeta para compartirlo.'); }
+  }
+  revealTvControls():void {
+    this.tvControls.set(true);if(this.controlsTimer)clearTimeout(this.controlsTimer);
+    this.controlsTimer=setTimeout(()=>this.tvControls.set(false),4000);
+  }
+  formatField(field:string,value:string):string {
+    const key=searchKey(field),raw=value.trim();if(!/^-?\d+([.,]\d+)?$/.test(raw))return value;
+    const number=Number(raw.replace(',','.'));const money=/importe|euros|facturaci|amount/.test(key);
+    return new Intl.NumberFormat('de-DE',money?{style:'currency',currency:'EUR'}:{maximumFractionDigits:/puntos|points/.test(key)?0:2}).format(number);
+  }
+  newsPerson(code?:string):RankingEntry|undefined{return this.ranking().find(p=>p.participantCode===code);}
 
   async toggleFullscreen(target: HTMLElement): Promise<void> {
     this.fullscreenError.set(false);
